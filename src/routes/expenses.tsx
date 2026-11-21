@@ -1393,25 +1393,33 @@ function ExpensesPage() {
                           Approve HR
                         </Button>
                       )}
-                      {b.status === "draft" && (
+                      {(isAdmin || b.status === "draft") && (
                         <Button
                           size="icon"
                           variant="ghost"
                           className="size-9 rounded-xl text-rose-500 hover:bg-rose-50 shrink-0"
+                          title="Delete Batch"
                           onClick={async () => {
-                            if (confirm(`Delete draft batch ${b.batchNumber || ""}?`)) {
+                            if (confirm(`Delete batch ${b.batchNumber || ""}? This cannot be undone.`)) {
                               const updated = deleteBatch(b.id);
                               setBatches(updated);
                               try {
-                                await supabase
-                                  .from("expense_claims" as any)
-                                  .delete()
-                                  .or(`id.eq.${b.id},notes.ilike.%${b.batchNumber}%`);
+                                if (b.batchNumber) {
+                                  await supabase
+                                    .from("expense_claims" as any)
+                                    .delete()
+                                    .or(`id.eq.${b.id},notes.ilike.%${b.batchNumber}%`);
+                                } else {
+                                  await supabase
+                                    .from("expense_claims" as any)
+                                    .delete()
+                                    .eq("id", b.id);
+                                }
                                 qc.invalidateQueries({ queryKey: ["expense-claims"] });
                               } catch {
                                 // cloud delete fallback
                               }
-                              toast.success("Draft batch deleted.");
+                              toast.success("Batch deleted.");
                             }
                           }}
                         >
@@ -1547,25 +1555,33 @@ function ExpensesPage() {
                                 </Button>
                               )}
 
-                              {b.status === "draft" && (
+                              {(isAdmin || b.status === "draft") && (
                                 <Button
                                   size="icon"
                                   variant="ghost"
                                   className="size-8 rounded-xl text-rose-500 hover:bg-rose-50"
+                                  title="Delete Batch"
                                   onClick={async () => {
-                                    if (confirm(`Delete draft batch ${b.batchNumber || ""}?`)) {
+                                    if (confirm(`Delete batch ${b.batchNumber || ""}? This cannot be undone.`)) {
                                       const updated = deleteBatch(b.id);
                                       setBatches(updated);
                                       try {
-                                        await supabase
-                                          .from("expense_claims" as any)
-                                          .delete()
-                                          .or(`id.eq.${b.id},notes.ilike.%${b.batchNumber}%`);
+                                        if (b.batchNumber) {
+                                          await supabase
+                                            .from("expense_claims" as any)
+                                            .delete()
+                                            .or(`id.eq.${b.id},notes.ilike.%${b.batchNumber}%`);
+                                        } else {
+                                          await supabase
+                                            .from("expense_claims" as any)
+                                            .delete()
+                                            .eq("id", b.id);
+                                        }
                                         qc.invalidateQueries({ queryKey: ["expense-claims"] });
                                       } catch {
                                         // cloud delete fallback
                                       }
-                                      toast.success("Draft batch deleted.");
+                                      toast.success("Batch deleted.");
                                     }
                                   }}
                                 >
