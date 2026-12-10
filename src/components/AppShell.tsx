@@ -225,6 +225,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
   });
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed(prev => {
@@ -929,6 +930,24 @@ export function AppShell({ children }: { children?: ReactNode }) {
             </div>
           </div>
 
+          {/* Master Search Bar (Keka Style) */}
+          <div className="flex-1 max-w-md mx-2 sm:mx-6">
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen(true)}
+              className="flex items-center gap-2.5 w-full h-10 px-3.5 rounded-xl border border-border/80 bg-slate-50/80 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-800 hover:border-primary/40 text-muted-foreground text-xs font-medium transition-all shadow-xs group cursor-pointer"
+              title="Search features, employees, actions... (⌘K / Ctrl+K)"
+            >
+              <Search className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+              <span className="truncate text-left text-muted-foreground/80 group-hover:text-foreground transition-colors">
+                Search features, employees, actions...
+              </span>
+              <kbd className="ml-auto pointer-events-none hidden sm:inline-flex h-5 select-none items-center gap-0.5 rounded-md border border-border/70 bg-background px-1.5 font-mono text-[10px] font-bold text-muted-foreground shadow-2xs shrink-0">
+                <span className="text-[11px]">⌘</span>K
+              </kbd>
+            </button>
+          </div>
+
           <div className="flex items-center gap-3">
             <DropdownMenu onOpenChange={(open) => open && markAllAsRead()}>
               <DropdownMenuTrigger asChild>
@@ -1030,7 +1049,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         </div>
       </main>
       <BugReportWidget />
-      <GlobalSearch />
+      <GlobalSearch open={isSearchOpen} onOpenChange={setIsSearchOpen} />
       <MobileBottomNav />
       <GuidedTour />
     </div>

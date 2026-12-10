@@ -153,33 +153,56 @@ function DoctorVisitsReportPage() {
     return [String(curYear - 2), String(curYear - 1), String(curYear), String(curYear + 1)];
   }, []);
 
-  // Fetch doctor visits with employee info (Strictly scoped to team if reporting manager)
+  // Fetch all doctor visits with employee info using pagination to bypass Supabase's 1000-row limit
+  // (Strictly scoped to team if reporting manager)
   const { data: rawVisits = [], isLoading: isVisitsLoading } = useQuery({
     queryKey: ['admin-doctor-visits', isAdmin, Array.from(teamEmployeeIds || []).sort().join(',')],
     enabled: isAuthorized && (!empLoading || isAdmin),
     queryFn: async () => {
-      let query = (supabase as any)
-        .from('doctor_visits')
-        .select(`
-          *,
-          employees (id, full_name, department, designation, reporting_manager)
-        `)
-        .order('created_at', { ascending: false });
-
+      let scopedIds: string[] | null = null;
       if (!isAdmin && teamEmployeeIds) {
         const ids = Array.from(teamEmployeeIds);
         if (ids.length > 0) {
-          query = query.in('employee_id', ids);
+          scopedIds = ids;
         } else if (myEmployee?.id) {
-          query = query.eq('employee_id', myEmployee.id);
+          scopedIds = [myEmployee.id];
         } else {
           return [];
         }
       }
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return data || [];
+      const allVisits: any[] = [];
+      const pageSize = 1000;
+      let page = 0;
+
+      while (true) {
+        const from = page * pageSize;
+        const to = from + pageSize - 1;
+
+        let query = (supabase as any)
+          .from('doctor_visits')
+          .select(`
+            *,
+            employees (id, full_name, department, designation, reporting_manager)
+          `)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
+
+        if (scopedIds) {
+          query = query.in('employee_id', scopedIds);
+        }
+
+        const { data, error } = await query;
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+
+        allVisits.push(...data);
+        if (data.length < pageSize) break;
+        page++;
+      }
+
+      return allVisits;
     },
   });
 

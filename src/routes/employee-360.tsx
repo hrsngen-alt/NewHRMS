@@ -48,10 +48,12 @@ function Employee360Page() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    if (!selectedEmpId && myEmployee?.id) {
+    if (search.id && search.id !== selectedEmpId) {
+      setSelectedEmpId(search.id);
+    } else if (!selectedEmpId && myEmployee?.id) {
       setSelectedEmpId(myEmployee.id);
     }
-  }, [myEmployee, selectedEmpId]);
+  }, [search.id, myEmployee, selectedEmpId]);
 
   const handleRefreshInsights = async () => {
     if (!selectedEmpId) return;
