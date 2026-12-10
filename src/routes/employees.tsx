@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2 } from "lucide-react";
+import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2, UserX } from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "../lib/utils";
 import { STANDARD_DEPARTMENTS, normalizeDepartment } from "@/lib/departments";
 import { getEmployeeKycStatus } from "@/lib/kyc";
+import { InitiateExitDialog } from "@/components/InitiateExitDialog";
 
 export const Route = createFileRoute("/employees")({ component: () => <AppShell><EmployeesPage /></AppShell> });
 
@@ -33,6 +34,7 @@ function EmployeesPage() {
   const [busy, setBusy] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<any>(null);
   const [viewingEmployee, setViewingEmployee] = useState<any>(null);
+  const [exitingEmployee, setExitingEmployee] = useState<any>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
   const [bulkField, setBulkField] = useState<"reporting_manager" | "department" | "attendance_policy_id">("reporting_manager");
@@ -726,12 +728,31 @@ function EmployeesPage() {
                     </div>
                   </div>
                 )}
-                <DialogFooter className="mt-8 pt-4 border-t">
+                <DialogFooter className="mt-8 pt-4 border-t gap-2">
+                  {isAdmin && viewingEmployee && !["terminated", "resigned"].includes((viewingEmployee.status || "").toLowerCase()) && (
+                    <Button
+                      variant="destructive"
+                      className="gap-2 mr-auto"
+                      onClick={() => {
+                        const target = viewingEmployee;
+                        setViewingEmployee(null);
+                        setExitingEmployee(target);
+                      }}
+                    >
+                      <UserX className="size-4" /> Initiate Exit
+                    </Button>
+                  )}
                   <Button variant="outline" onClick={() => setViewingEmployee(null)}>Close Profile</Button>
                   <Button onClick={() => { setEditingEmployee(viewingEmployee); setViewingEmployee(null); setOpen(true); }}>Edit Record</Button>
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+
+            <InitiateExitDialog
+              employee={exitingEmployee}
+              open={!!exitingEmployee}
+              onOpenChange={(val) => { if (!val) setExitingEmployee(null); }}
+            />
 
             {/* Add/Edit Employee Dialog */}
             <Dialog open={open} onOpenChange={(val) => { setOpen(val); if (!val) setEditingEmployee(null); }}>

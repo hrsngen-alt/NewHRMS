@@ -51,11 +51,14 @@ export function TerminationPanel() {
   const { data: employees = [], isLoading: loadingEmps } = useQuery({
     queryKey: ["active-employees-term", search],
     queryFn: async () => {
-      let q = supabase.from("employees").select("id, full_name, employee_code, department, designation, status, photo_url").eq("status", "active");
+      let q = supabase
+        .from("employees")
+        .select("id, full_name, employee_code, department, designation, status, photo_url")
+        .in("status", ["active", "Active", "ACTIVE"]);
       if (search) {
         q = q.or(`full_name.ilike.%${search}%,employee_code.ilike.%${search}%`);
       }
-      const { data } = await q.limit(10);
+      const { data } = await q.limit(20);
       return data || [];
     }
   });
@@ -120,9 +123,21 @@ export function TerminationPanel() {
       });
       if (insertError) throw insertError;
 
-      // 2. Update employee status to Terminated
-      const { error: updateError } = await supabase.from("employees").update({ status: "Terminated" }).eq("id", selectedEmpId);
+      // 2. Update employee status to Terminated and disable portal login
+      const { error: updateError } = await (supabase.from("employees") as any)
+        .update({ status: "Terminated", login_enabled: false })
+        .eq("id", selectedEmpId);
       if (updateError) throw updateError;
+
+      // 3. Log access revocation
+      await (supabase.from("employee_access_logs" as any) as any).insert({
+        employee_id: selectedEmpId,
+        action: "Disabled",
+        reason: "Termination",
+        notes: `${termType}: ${reason}`,
+        performed_by: employeeId,
+        ip_address: "web_client"
+      });
 
       toast.success("Employee terminated successfully.");
       setShowWarning(false);
@@ -152,8 +167,18 @@ export function TerminationPanel() {
     try {
       const { error: updateTerm } = await supabase.from("terminations" as any).update({ status: "Cancelled", audit_cancelled_by: employeeId, audit_cancelled_at: new Date().toISOString() }).eq("id", termId);
       if (updateTerm) throw updateTerm;
-      const { error: updateEmp } = await supabase.from("employees").update({ status: "Active" }).eq("id", empId);
+      const { error: updateEmp } = await (supabase.from("employees") as any)
+        .update({ status: "Active", login_enabled: true })
+        .eq("id", empId);
       if (updateEmp) throw updateEmp;
+
+      await (supabase.from("employee_access_logs" as any) as any).insert({
+        employee_id: empId,
+        action: "Enabled",
+        reason: "Termination Cancelled",
+        performed_by: employeeId,
+        ip_address: "web_client"
+      });
 
       toast.success("Termination cancelled and employee reactivated.");
       qc.invalidateQueries({ queryKey: ["active-employees-term"] });

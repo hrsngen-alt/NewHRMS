@@ -151,11 +151,12 @@ async function syncUserRecords(user: User): Promise<string | null> {
       .maybeSingle();
 
     if (alreadyLinked) {
-      if (alreadyLinked.status === "Terminated") {
+      const empStatus = (alreadyLinked.status || "").toLowerCase();
+      if (empStatus === "terminated") {
         await supabase.auth.signOut();
         throw new Error("Your account has been terminated. Please contact HR.");
       }
-      if (alreadyLinked.status === "Resigned") {
+      if (empStatus === "resigned") {
         await supabase.auth.signOut();
         throw new Error("Your account is deactivated due to resignation.");
       }
@@ -173,11 +174,12 @@ async function syncUserRecords(user: User): Promise<string | null> {
         .maybeSingle() as any;
 
       if (employee) {
-        if (employee.status === "Terminated") {
+        const empStatus = (employee.status || "").toLowerCase();
+        if (empStatus === "terminated") {
           await supabase.auth.signOut();
           throw new Error("Your account has been terminated. Please contact HR.");
         }
-        if (employee.status === "Resigned") {
+        if (empStatus === "resigned") {
           await supabase.auth.signOut();
           throw new Error("Your account is deactivated due to resignation.");
         }
@@ -363,6 +365,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Live session revocation guard: kicks out active sessions if HR marks employee Terminated/Resigned or disables login
+  useEffect(() => {
+    if (!user?.id) return;
+    const cleanEmail = (user.email || "").trim().toLowerCase();
+    if (ADMIN_EMAILS.some((e) => e.toLowerCase() === cleanEmail)) return;
+
+    const verifyActiveAccess = async () => {
+      try {
+        const { data: emp } = await (supabase.from("employees") as any)
+          .select("status, login_enabled")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (!emp) return;
+        const empStatus = (emp.status || "").toLowerCase();
+        if (empStatus === "terminated" || empStatus === "resigned" || emp.login_enabled === false) {
+          toast.error("Your HRMS access has been deactivated by HR. Signing out...");
+          await supabase.auth.signOut();
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.removeItem("cached_role");
+              localStorage.removeItem("cached_employee_id");
+            } catch {}
+            window.location.href = "/login";
+          }
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") verifyActiveAccess();
+    };
+
+    window.addEventListener("focus", verifyActiveAccess);
+    document.addEventListener("visibilitychange", handleVisibility);
+    const interval = setInterval(verifyActiveAccess, 60_000);
+
+    return () => {
+      window.removeEventListener("focus", verifyActiveAccess);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      clearInterval(interval);
+    };
+  }, [user?.id, user?.email]);
+
   const signIn: AuthContextValue["signIn"] = async (email, password) => {
     setLoading(true);
     const cleanEmail = email.trim().toLowerCase();
@@ -396,12 +444,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           };
         }
 
-        if (emp.status === "Terminated") {
+        const empStatus = (emp.status || "").toLowerCase();
+        if (empStatus === "terminated") {
           await supabase.auth.signOut();
           setLoading(false);
           return { error: "Your employment has been marked as Terminated. Login is disabled. Please contact HR." };
         }
-        if (emp.status === "Resigned") {
+        if (empStatus === "resigned") {
           await supabase.auth.signOut();
           setLoading(false);
           return { error: "Your account is deactivated due to resignation. Please contact HR." };

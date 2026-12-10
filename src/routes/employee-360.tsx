@@ -11,7 +11,7 @@ import { useMyEmployee } from "@/hooks/useMyEmployee";
 import {
   Briefcase, Mail, Phone, CalendarDays, Wallet, Clock,
   User, Award, Activity, FileText, Share2, Printer, Pencil, Plus, Trash2, Check, ChevronsUpDown,
-  Laptop, FileCheck, Network, Cpu, TrendingUp, AlertTriangle, ChevronRight, XCircle, CheckCircle2, Sparkles
+  Laptop, FileCheck, Network, Cpu, TrendingUp, AlertTriangle, ChevronRight, XCircle, CheckCircle2, Sparkles, UserX, MapPin
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { InitiateExitDialog } from "@/components/InitiateExitDialog";
 
 type Employee360Search = {
   id?: string;
@@ -45,7 +46,9 @@ function Employee360Page() {
   const [selectedEmpId, setSelectedEmpId] = useState<string>(search.id || "");
   const [isEmpComboboxOpen, setIsEmpComboboxOpen] = useState(false);
   const [isAssetDialogOpen, setIsAssetDialogOpen] = useState(false);
+  const [isExitDialogOpen, setIsExitDialogOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState("overview");
 
   useEffect(() => {
     if (search.id && search.id !== selectedEmpId) {
@@ -79,8 +82,7 @@ function Employee360Page() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("employees" as any)
-        .select("id, full_name, employee_code, department, designation, reporting_manager")
-        .eq("status", "active")
+        .select("id, full_name, employee_code, department, designation, reporting_manager, status")
         .order("full_name");
       if (error) throw error;
       let list = (data as any[]) || [];
@@ -117,7 +119,13 @@ function Employee360Page() {
     queryKey: ["employee-360-attendance", selectedEmpId],
     enabled: !!selectedEmpId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("attendance" as any).select("*").eq("employee_id", selectedEmpId).order("date", { ascending: false }).limit(30);
+      const { data, error } = await supabase
+        .from("attendance" as any)
+        .select("*")
+        .eq("employee_id", selectedEmpId)
+        .order("date", { ascending: false })
+        .order("check_in", { ascending: false })
+        .limit(100);
       if (error) throw error;
       return (data as any[]) || [];
     }
@@ -131,6 +139,42 @@ function Employee360Page() {
       if (error) throw error;
       return (data as any[]) || [];
     }
+  });
+
+  const { data: exitDetails } = useQuery({
+    queryKey: ["employee-360-exit", selectedEmpId],
+    enabled: !!selectedEmpId,
+    queryFn: async () => {
+      const [termRes, resigRes, accessRes] = await Promise.all([
+        supabase
+          .from("terminations" as any)
+          .select("*")
+          .eq("employee_id", selectedEmpId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("resignations" as any)
+          .select("*")
+          .eq("employee_id", selectedEmpId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("employee_access_logs" as any)
+          .select("*")
+          .eq("employee_id", selectedEmpId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      return {
+        termination: termRes.data as any,
+        resignation: resigRes.data as any,
+        accessLog: accessRes.data as any,
+      };
+    },
   });
 
   const { data: payslips = [] } = useQuery({
@@ -174,6 +218,66 @@ function Employee360Page() {
     return d.toLocaleString('default', { month: 'short' });
   };
 
+  const renderAttendanceItem = (a: any) => {
+    const checkInStr = a.check_in
+      ? new Date(a.check_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : "--";
+    const checkOutStr = a.check_out
+      ? new Date(a.check_out).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : "Active";
+    const sourceLabel = a.metadata?.kiosk
+      ? "Kiosk QR"
+      : a.metadata?.punchSource === "QR"
+        ? "Office QR"
+        : a.metadata?.mode === "field"
+          ? "Field"
+          : a.check_out_type === "Automatic"
+            ? "Auto-Out"
+            : null;
+
+    return (
+      <div key={a.id} className="p-3.5 px-6 flex items-start justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-900/40 transition-colors">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="font-bold text-sm text-foreground">
+              {a.date ? new Date(a.date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "--"}
+            </p>
+            {sourceLabel && (
+              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800">
+                {sourceLabel}
+              </span>
+            )}
+          </div>
+          <p className="text-xs font-medium text-muted-foreground">
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold">In: {checkInStr}</span>
+            {" • "}
+            <span className={a.check_out ? "font-bold text-foreground" : "font-bold text-amber-600"}>
+              Out: {checkOutStr}
+            </span>
+            {a.hours_worked ? ` (${a.hours_worked} hrs)` : ""}
+          </p>
+          {a.check_in_address && (
+            <p className="text-[10px] text-muted-foreground/80 flex items-center gap-1 truncate max-w-md" title={a.check_in_address}>
+              <MapPin className="size-3 shrink-0" /> {a.check_in_address}
+            </p>
+          )}
+        </div>
+        <Badge
+          className={cn(
+            "shrink-0 text-[10px] font-black uppercase",
+            a.status === "present"
+              ? "bg-green-100 text-green-700 hover:bg-green-100 dark:bg-green-950/60 dark:text-green-300"
+              : a.status === "absent"
+                ? "bg-rose-100 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                : "bg-amber-100 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300"
+          )}
+        >
+          {(a.status || "present").toUpperCase()}
+        </Badge>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -195,7 +299,7 @@ function Employee360Page() {
                   className="w-full md:w-[300px] h-12 rounded-xl justify-between border-2 bg-white dark:bg-slate-900 shadow-sm"
                 >
                   {selectedEmpId
-                    ? employees.find((emp: any) => emp.id === selectedEmpId)?.full_name
+                    ? employees.find((emp: any) => emp.id === selectedEmpId)?.full_name || employee?.full_name || "Search employee..."
                     : "Search employee..."}
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
@@ -221,7 +325,13 @@ function Employee360Page() {
                               selectedEmpId === emp.id ? "opacity-100" : "opacity-0"
                             )}
                           />
-                          {emp.full_name} <span className="text-muted-foreground text-xs ml-2">({emp.employee_code})</span>
+                          <span className="truncate">{emp.full_name}</span>
+                          <span className="text-muted-foreground text-xs ml-2">({emp.employee_code})</span>
+                          {["terminated", "resigned"].includes((emp.status || "").toLowerCase()) && (
+                            <span className="ml-auto text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                              {emp.status}
+                            </span>
+                          )}
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -239,10 +349,27 @@ function Employee360Page() {
             </Button>
           )}
 
+          {role === "admin" && employee && !["terminated", "resigned"].includes((employee.status || "").toLowerCase()) && (
+            <>
+              <Button
+                variant="destructive"
+                className="h-12 rounded-xl gap-2 font-bold"
+                onClick={() => setIsExitDialogOpen(true)}
+              >
+                <UserX className="size-4" /> Initiate Exit
+              </Button>
+              <InitiateExitDialog
+                employee={employee}
+                open={isExitDialogOpen}
+                onOpenChange={setIsExitDialogOpen}
+              />
+            </>
+          )}
+
           <Button onClick={() => window.print()} variant="outline" size="icon" className="h-12 w-12 rounded-xl shrink-0" title="Print Profile" disabled={!selectedEmpId}>
             <Printer className="size-5" />
           </Button>
-          <Button 
+          <Button
             onClick={() => {
               if (navigator.share) {
                 navigator.share({
@@ -254,10 +381,10 @@ function Employee360Page() {
                 toast.success("Profile URL copied to clipboard!");
               }
             }}
-            variant="default" 
-            size="icon" 
-            className="h-12 w-12 rounded-xl shrink-0 bg-indigo-600 hover:bg-indigo-700" 
-            title="Share" 
+            variant="default"
+            size="icon"
+            className="h-12 w-12 rounded-xl shrink-0 bg-indigo-600 hover:bg-indigo-700"
+            title="Share"
             disabled={!selectedEmpId}
           >
             <Share2 className="size-5" />
@@ -293,7 +420,16 @@ function Employee360Page() {
                       {employee.full_name.charAt(0)}
                     </div>
                   )}
-                  <div className="absolute -bottom-3 -right-3 bg-green-500 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border-2 border-white dark:border-slate-950 shadow-sm">
+                  <div
+                    className={cn(
+                      "absolute -bottom-3 -right-3 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border-2 border-white dark:border-slate-950 shadow-sm",
+                      (employee.status || "").toLowerCase() === "terminated"
+                        ? "bg-rose-600"
+                        : (employee.status || "").toLowerCase() === "resigned"
+                          ? "bg-amber-600"
+                          : "bg-green-500"
+                    )}
+                  >
                     {employee.status}
                   </div>
                 </div>
@@ -348,7 +484,7 @@ function Employee360Page() {
 
           {/* LEFT COLUMN - TABS (Spans 8 cols) */}
           <div className="xl:col-span-8 space-y-6">
-            <Tabs defaultValue="overview" className="w-full">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="bg-white dark:bg-slate-900 h-14 p-1.5 rounded-2xl shadow-sm border w-full justify-start overflow-x-auto">
                 <TabsTrigger value="overview" className="rounded-xl px-6 font-bold data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Overview</TabsTrigger>
                 <TabsTrigger value="compensation" className="rounded-xl px-6 font-bold data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Compensation</TabsTrigger>
@@ -358,6 +494,70 @@ function Employee360Page() {
 
               {/* OVERVIEW TAB */}
               <TabsContent value="overview" className="mt-6 space-y-6">
+                {["terminated", "resigned"].includes((employee.status || "").toLowerCase()) && (
+                  <Card className="rounded-3xl shadow-sm border-2 border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-rose-950/20 overflow-hidden">
+                    <CardHeader className="bg-rose-100/60 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-900/50 pb-4 flex flex-row items-center justify-between">
+                      <CardTitle className="text-lg font-black flex items-center gap-2 text-rose-700 dark:text-rose-300">
+                        <UserX className="size-5" /> Employment Exit Details ({employee.status})
+                      </CardTitle>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[10px] font-black uppercase",
+                          (employee as any).login_enabled === false
+                            ? "border-rose-300 bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200"
+                            : "border-amber-300 bg-amber-100 text-amber-800"
+                        )}
+                      >
+                        {(employee as any).login_enabled === false ? "Portal Access Disabled" : "Portal Access Active"}
+                      </Badge>
+                    </CardHeader>
+                    <CardContent className="p-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Exit Status</p>
+                        <p className="font-bold text-rose-700 dark:text-rose-300 mt-1">{employee.status}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Last Working Date</p>
+                        <p className="font-bold text-foreground mt-1">
+                          {exitDetails?.termination?.last_working_date
+                            ? new Date(exitDetails.termination.last_working_date).toLocaleDateString("en-GB")
+                            : exitDetails?.resignation?.last_working_day
+                              ? new Date(exitDetails.resignation.last_working_day).toLocaleDateString("en-GB")
+                              : exitDetails?.accessLog?.created_at
+                                ? new Date(exitDetails.accessLog.created_at).toLocaleDateString("en-GB")
+                                : "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Exit Type / Reason</p>
+                        <p className="font-bold text-foreground mt-1">
+                          {exitDetails?.termination?.termination_type || exitDetails?.accessLog?.reason || employee.status}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Recorded On</p>
+                        <p className="font-bold text-foreground mt-1">
+                          {exitDetails?.termination?.termination_date
+                            ? new Date(exitDetails.termination.termination_date).toLocaleDateString("en-GB")
+                            : exitDetails?.accessLog?.created_at
+                              ? new Date(exitDetails.accessLog.created_at).toLocaleDateString("en-GB")
+                              : "—"}
+                        </p>
+                      </div>
+                      <div className="sm:col-span-2 lg:col-span-4 border-t border-rose-200/60 dark:border-rose-900/40 pt-3">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Exit Remarks / Notes</p>
+                        <p className="text-sm font-medium text-foreground mt-1 whitespace-pre-wrap">
+                          {exitDetails?.termination?.termination_reason ||
+                            exitDetails?.resignation?.reason ||
+                            exitDetails?.accessLog?.notes ||
+                            "No remarks recorded."}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
                 <div className="grid md:grid-cols-2 gap-6">
                   <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
                     <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4">
@@ -429,6 +629,36 @@ function Employee360Page() {
                     </CardContent>
                   </Card>
                 </div>
+
+                {/* Time & Attendance Log directly on Overview */}
+                <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
+                  <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4 flex flex-row items-center justify-between gap-2">
+                    <CardTitle className="text-lg font-black flex items-center gap-2">
+                      <Clock className="size-5 text-indigo-600" /> Time & Attendance Log
+                    </CardTitle>
+                    {attendance.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setActiveTab("attendance")}
+                        className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 rounded-xl gap-1"
+                      >
+                        View All ({attendance.length}) <ChevronRight className="size-3.5" />
+                      </Button>
+                    )}
+                  </CardHeader>
+                  <CardContent className="p-0 max-h-[340px] overflow-y-auto custom-scrollbar">
+                    {attendance.length > 0 ? (
+                      <div className="divide-y">
+                        {attendance.slice(0, 10).map((a: any) => renderAttendanceItem(a))}
+                      </div>
+                    ) : (
+                      <div className="p-8 text-center text-muted-foreground text-sm italic">
+                        No time & attendance logs recorded yet.
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
 
                 <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
                   <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4 flex flex-row items-center justify-between">
@@ -539,24 +769,12 @@ function Employee360Page() {
                 <div className="grid md:grid-cols-2 gap-6">
                   <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
                     <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4">
-                      <CardTitle className="text-lg font-black flex items-center gap-2"><Clock className="size-5 text-indigo-600" /> Recent Attendance (Last 30 Days)</CardTitle>
+                      <CardTitle className="text-lg font-black flex items-center gap-2"><Clock className="size-5 text-indigo-600" /> Time & Attendance Log (Last {attendance.length})</CardTitle>
                     </CardHeader>
-                    <CardContent className="p-0 max-h-[300px] overflow-y-auto custom-scrollbar">
+                    <CardContent className="p-0 max-h-[420px] overflow-y-auto custom-scrollbar">
                       {attendance.length > 0 ? (
                         <div className="divide-y">
-                          {attendance.map((a: any) => (
-                            <div key={a.id} className="p-3 px-6 flex items-center justify-between">
-                              <div>
-                                <p className="font-bold text-sm">{new Date(a.date).toLocaleDateString()}</p>
-                                <p className="text-[10px] text-muted-foreground">{a.check_in || "--"} to {a.check_out || "--"} ({a.hours_worked || 0} hrs)</p>
-                              </div>
-                              <Badge className={
-                                a.status === 'present' ? "bg-green-100 text-green-700 hover:bg-green-100" :
-                                  a.status === 'absent' ? "bg-rose-100 text-rose-700 hover:bg-rose-100" :
-                                    "bg-amber-100 text-amber-700 hover:bg-amber-100"
-                              }>{a.status.toUpperCase()}</Badge>
-                            </div>
-                          ))}
+                          {attendance.map((a: any) => renderAttendanceItem(a))}
                         </div>
                       ) : (
                         <div className="p-8 text-center text-muted-foreground text-sm italic">No attendance records found.</div>

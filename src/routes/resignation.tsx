@@ -124,9 +124,19 @@ function ResignationPage() {
       
       if (error) throw error;
 
-      // Automatically update employee status to 'Resigned'
+      // Automatically update employee status to 'Resigned' and revoke portal login
       if (status === "approved") {
-        await supabase.from("employees").update({ status: "Resigned" }).eq("id", selectedRequest.employee_id);
+        await (supabase.from("employees") as any)
+          .update({ status: "Resigned", login_enabled: false })
+          .eq("id", selectedRequest.employee_id);
+        await (supabase.from("employee_access_logs" as any) as any).insert({
+          employee_id: selectedRequest.employee_id,
+          action: "Disabled",
+          reason: "Resignation",
+          notes: `Resignation approved (Last working day: ${finalDate})`,
+          performed_by: myEmployee?.id || null,
+          ip_address: "web_client",
+        });
       }
 
       toast.success(`Resignation ${status} successfully.`);
