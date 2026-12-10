@@ -35,8 +35,8 @@ INSERT INTO company_locations (name, address, lat, lng)
 SELECT 'Ahmedabad HQ', 'Kahan Residency, Navrangpura, Ahmedabad', 23.03922, 72.56188
 WHERE NOT EXISTS (SELECT 1 FROM company_locations WHERE name = 'Ahmedabad HQ');
 
-INSERT INTO company_locations (name, address, lat, lng)
-SELECT 'Surat Branch', 'President Plaza, Nanpura, Surat', 21.1878, 72.8223
+INSERT INTO company_locations (name, address, lat, lng, radius_meters)
+SELECT 'Surat Branch', 'President Plaza, Nanpura, Surat', 21.1836, 72.8145, 250
 WHERE NOT EXISTS (SELECT 1 FROM company_locations WHERE name = 'Surat Branch');
 
 -- 2. Notifications Table
