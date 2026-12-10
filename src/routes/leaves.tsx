@@ -27,6 +27,7 @@ function LeavesPage() {
   const isAdmin = role === "admin";
   const isManager = role === "manager";
   const [open, setOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const { myEmployee } = useMyEmployee();
@@ -65,49 +66,58 @@ function LeavesPage() {
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const targetEmployeeId = role === "admin" ? String(fd.get("employee_id") || myEmployee?.id) : myEmployee?.id;
-    if (!targetEmployeeId || targetEmployeeId === "undefined" || targetEmployeeId === "null") return toast.error("No employee profile linked/selected.");
-
-    const { data: targetEmp } = await supabase.from("employees").select("status").eq("id", targetEmployeeId).maybeSingle();
-    if (targetEmp?.status === "Terminated") return toast.error("Terminated employees cannot apply for leaves.");
-    if (targetEmp?.status === "Resigned") return toast.error("Resigned employees cannot apply for leaves.");
-
-    const start = String(fd.get("start_date"));
-    const end = String(fd.get("end_date"));
-    const days = workingDays > 0 ? workingDays : Math.max(1, Math.round((+new Date(end) - +new Date(start)) / 86_400_000) + 1);
-    
-    // Determine manager logic
-    let manager_id = null;
-    if (targetEmployeeId === myEmployee?.id) {
-      if (myEmployee?.reporting_manager) {
-        // We'd ideally lookup the ID of the reporting manager here, but for simplicity we rely on the name
-        // Wait, the DB expects UUID for manager_id. Since we only have name, we might leave it null and 
-        // rely on `employees.reporting_manager` for TeamApprovals Tab logic (which we do!).
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const fd = new FormData(e.currentTarget);
+      const targetEmployeeId = role === "admin" ? String(fd.get("employee_id") || myEmployee?.id) : myEmployee?.id;
+      if (!targetEmployeeId || targetEmployeeId === "undefined" || targetEmployeeId === "null") {
+        toast.error("No employee profile linked/selected.");
+        return;
       }
-    }
 
-    const { error } = await supabase.from("leaves").insert({
-      employee_id: targetEmployeeId, 
-      leave_type: String(fd.get("leave_type")),
-      start_date: start, 
-      end_date: end, 
-      days, 
-      reason: String(fd.get("reason") || ""),
-      status: "pending",
-      manager_status: "pending",
-      hr_status: "pending"
-    } as any);
+      const { data: targetEmp } = await supabase.from("employees").select("status").eq("id", targetEmployeeId).maybeSingle();
+      if (targetEmp?.status === "Terminated") {
+        toast.error("Terminated employees cannot apply for leaves.");
+        return;
+      }
+      if (targetEmp?.status === "Resigned") {
+        toast.error("Resigned employees cannot apply for leaves.");
+        return;
+      }
 
-    if (error) {
-      if (error.code === '42P01') return toast.error("Please run the Leave Module SQL script first!");
-      return toast.error(error.message);
+      const start = String(fd.get("start_date"));
+      const end = String(fd.get("end_date"));
+      const days = workingDays > 0 ? workingDays : Math.max(1, Math.round((+new Date(end) - +new Date(start)) / 86_400_000) + 1);
+
+      const { error } = await supabase.from("leaves").insert({
+        employee_id: targetEmployeeId, 
+        leave_type: String(fd.get("leave_type")),
+        start_date: start, 
+        end_date: end, 
+        days, 
+        reason: String(fd.get("reason") || ""),
+        status: "pending",
+        manager_status: "pending",
+        hr_status: "pending"
+      } as any);
+
+      if (error) {
+        if (error.code === '42P01') {
+          toast.error("Please run the Leave Module SQL script first!");
+          return;
+        }
+        toast.error(error.message);
+        return;
+      }
+
+      toast.success("Leave requested successfully");
+      setOpen(false);
+      qc.invalidateQueries({ queryKey: ["my-leaves"] });
+      qc.invalidateQueries({ queryKey: ["team-leaves"] });
+    } finally {
+      setIsSubmitting(false);
     }
-    
-    toast.success("Leave requested successfully");
-    setOpen(false);
-    qc.invalidateQueries({ queryKey: ["my-leaves"] });
-    qc.invalidateQueries({ queryKey: ["team-leaves"] });
   };
 
   return (
@@ -197,8 +207,10 @@ function LeavesPage() {
                   </div>
 
                   <DialogFooter className="pt-4 border-t">
-                    <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-                    <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700">Submit Request</Button>
+                    <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={isSubmitting}>Cancel</Button>
+                    <Button type="submit" disabled={isSubmitting} className="bg-indigo-600 hover:bg-indigo-700">
+                      {isSubmitting ? "Submitting..." : "Submit Request"}
+                    </Button>
                   </DialogFooter>
                 </form>
               </DialogContent>

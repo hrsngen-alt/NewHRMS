@@ -380,7 +380,12 @@ function Dashboard() {
       const resignedCount = allEmps.filter(e => e.status?.toLowerCase() === 'resigned').length;
       const terminatedCount = allEmps.filter(e => e.status?.toLowerCase() === 'terminated').length;
 
-      const onLeaveTodayCount = new Set((onLeaveRes.data || []).map((l: any) => l.employee_id)).size;
+      const presentTodayIds = new Set((att.data ?? []).map((a) => a.employee_id));
+      const onLeaveTodayCount = new Set(
+        (onLeaveRes.data || [])
+          .filter((l: any) => !presentTodayIds.has(l.employee_id))
+          .map((l: any) => l.employee_id)
+      ).size;
 
       const deptMap: Record<string, number> = {};
       allEmps.forEach((e) => { const d = e.department || "Unassigned"; deptMap[d] = (deptMap[d] ?? 0) + 1; });

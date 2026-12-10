@@ -330,9 +330,9 @@ export function TeamRollCallCard({ isAdmin, role, myEmployee, today }: TeamRollC
                           Out {att?.check_out ? new Date(att.check_out).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}
                         </span>
                       )}
-                      {rollStatus === "on_leave" && (
+                      {(rollStatus === "on_leave" || Boolean(leaveType)) && (
                         <span className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                          <CalendarOff className="size-2.5" /> {leaveType}
+                          <CalendarOff className="size-2.5" /> {leaveType}{att ? " (Punched In)" : ""}
                         </span>
                       )}
                       {rollStatus === "not_punched" && (
