@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent } from "@/components/ui/card";
-import { Building2, Mail, Phone, Calendar, Fingerprint, ShieldCheck, Download, Share2, Scan, Camera, Lock, KeyRound } from "lucide-react";
+import { Building2, Mail, Phone, Calendar, Fingerprint, ShieldCheck, Download, Share2, Scan, Camera, Lock, KeyRound, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "../lib/utils";
+import { getEmployeeKycStatus } from "@/lib/kyc";
 import { QRCodeSVG } from "qrcode.react";
 import { useRef, useState, useEffect } from "react";
 import html2canvas from "html2canvas";
@@ -734,6 +735,58 @@ function ProfilePage() {
                   Scan the QR code to verify real-time status with the SN Gene HR secure server.
                </p>
             </div>
+
+            {(() => {
+              const kyc = getEmployeeKycStatus(employee);
+              return (
+                <section className="space-y-3 pt-4 border-t">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">
+                      {kyc.isComplete ? <CheckCircle2 className="size-4 text-emerald-500" /> : <AlertCircle className="size-4 text-amber-500" />}
+                      KYC & Profile Completion
+                    </h3>
+                    <span className={cn(
+                      "text-xs font-black px-2.5 py-0.5 rounded-full",
+                      kyc.isComplete
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                    )}>
+                      {kyc.percent}% ({kyc.completedCount}/{kyc.totalCount})
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={cn(
+                        "h-full rounded-full transition-all duration-500",
+                        kyc.isComplete ? "bg-emerald-500" : kyc.percent >= 70 ? "bg-indigo-500" : "bg-amber-500"
+                      )}
+                      style={{ width: `${kyc.percent}%` }}
+                    />
+                  </div>
+                  {kyc.isComplete ? (
+                    <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      All KYC, Bank, and ID Card details are complete.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-muted-foreground font-medium">
+                        Missing details (hover your ID card photo to upload a photo, or ask HR to update KYC/bank info):
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {kyc.missingFields.map((field) => (
+                          <span
+                            key={field}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                          >
+                            Missing: {field}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
 
             <section className="space-y-4 pt-4 border-t">
               <h3 className="text-xs font-black uppercase tracking-[0.3em] text-primary flex items-center gap-2">

@@ -3,12 +3,14 @@ import { AppShell } from "@/components/AppShell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
-import { Lock, Play, FileDown, Wallet, AlertTriangle, Clock } from "lucide-react";
+import { Lock, Play, FileDown, Wallet, AlertTriangle, Clock, Eye, CheckCircle2, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { generatePayslipPDF } from "@/lib/payslip";
 import { cn } from "../lib/utils";
@@ -16,6 +18,71 @@ import { cn } from "../lib/utils";
 export const Route = createFileRoute("/payroll")({ component: () => <AppShell><PayrollPage /></AppShell> });
 
 const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+interface PayrollPreviewRow {
+  employee: any;
+  workingDays: number;
+  presentDays: number;
+  leaveDays: number;
+  sundays: number;
+  lopDays: number;
+  paidDays: number;
+  bonus: number;
+  reimbursement: number;
+  otherDeduction: number;
+}
+
+function computeRowSalary(row: PayrollPreviewRow) {
+  const e = row.employee;
+  const workingDays = Math.max(1, row.workingDays);
+  const paidDays = Math.max(0, Math.min(workingDays, row.paidDays));
+  const factor = paidDays / workingDays;
+
+  const basic = Math.round(Number(e.basic_salary || 0) * factor);
+  const hra = Math.round(Number(e.hra || 0) * factor);
+  const conveyance = Math.round(Number(e.conveyance || 0) * factor);
+  const medical = Math.round(Number(e.medical || 0) * factor);
+  const specialAllowance = Math.round(Number(e.special_allowance || 0) * factor) + Math.round(row.reimbursement || 0);
+  const bonus = Math.round(row.bonus || 0);
+
+  const gross = basic + hra + conveyance + medical + specialAllowance + bonus;
+  const pf = Math.round(Number(e.pf_amount ?? 0));
+  const esic = Number(e.basic_salary || 0) <= 21000 ? Math.round(Number(e.esic_amount ?? 0)) : 0;
+  const gratuity = Math.round(Number(e.gratuity_amount ?? 0));
+  const pt = gross > 15000 ? 200 : 0;
+  const tds = gross > 50000 ? Math.round(gross * 0.05) : 0;
+  const leaveDeduction = Math.round(row.otherDeduction || 0);
+  const totalDed = pf + esic + pt + tds + leaveDeduction;
+  const netPay = Math.max(0, gross - totalDed);
+
+  return {
+    basic,
+    hra,
+    conveyance,
+    medical,
+    specialAllowance,
+    bonus,
+    pf,
+    esic,
+    gratuity,
+    pt,
+    tds,
+    leaveDeduction,
+    gross,
+    totalDed,
+    netPay,
+    paidDays,
+  };
+}
+
+function countSundaysInMonth(year: number, month: number): number {
+  const days = new Date(year, month, 0).getDate();
+  let sundays = 0;
+  for (let d = 1; d <= days; d++) {
+    if (new Date(year, month - 1, d).getDay() === 0) sundays++;
+  }
+  return sundays;
+}
 
 function PayrollPage() {
   const qc = useQueryClient();
@@ -44,12 +111,18 @@ function PayrollPage() {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
   const [selDept, setSelDept] = useState<string>("all");
+  const [linkAttendanceLop, setLinkAttendanceLop] = useState(true);
+  const [includeApprovedExpenses, setIncludeApprovedExpenses] = useState(true);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [previewRows, setPreviewRows] = useState<PayrollPreviewRow[] | null>(null);
+  const [previewSearch, setPreviewSearch] = useState("");
 
   const { data: runs = [] } = useQuery({
     queryKey: ["payroll-runs"],
     queryFn: async () => (await supabase.from("payroll_runs").select("*").order("period_year", { ascending: false }).order("period_month", { ascending: false })).data ?? [],
   });
-  
+
   const { data: departments = [] } = useQuery({
     queryKey: ["departments"],
     queryFn: async () => {
@@ -86,60 +159,227 @@ function PayrollPage() {
     return Object.entries(summary).map(([name, data]) => ({ name, ...data }));
   }, [latestSlips]);
 
-  const processPayroll = async () => {
-    let q = supabase.from("employees").select("*").eq("status", "active");
+  const buildPreviewData = async (): Promise<PayrollPreviewRow[] | null> => {
+    let q = supabase.from("employees").select("*").eq("status", "active").order("full_name");
     if (selDept !== "all") q = q.eq("department", selDept);
-    
-    const { data: employees } = await q;
-    if (!employees || employees.length === 0) return toast.error("No active employees found for selection");
 
-    const { data: run, error: runErr } = await supabase.from("payroll_runs")
-      .upsert({ period_month: month, period_year: year, status: "processed", processed_at: new Date().toISOString() }, { onConflict: "period_month,period_year" })
-      .select().single();
-    if (runErr || !run) return toast.error(runErr?.message ?? "Failed");
+    const { data: employees, error: empErr } = await q;
+    if (empErr) {
+      toast.error(empErr.message);
+      return null;
+    }
+    if (!employees || employees.length === 0) {
+      toast.error("No active employees found for selection");
+      return null;
+    }
 
-    // Compute leave deductions for the month
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const sundays = countSundaysInMonth(year, month);
     const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
-    const monthEnd = new Date(year, month, 0).toISOString().slice(0, 10);
-    const { data: leaves } = await supabase.from("leaves").select("employee_id, days").eq("status", "approved").gte("start_date", monthStart).lte("end_date", monthEnd);
-    const leaveMap: Record<string, number> = {};
-    (leaves ?? []).forEach((l) => { leaveMap[l.employee_id] = (leaveMap[l.employee_id] ?? 0) + Number(l.days); });
+    const monthEnd = `${year}-${String(month).padStart(2, "0")}-${String(daysInMonth).padStart(2, "0")}`;
 
-    const workingDays = 30;
-    const slips = employees.map((e) => {
-      const leaveDays = Math.min(workingDays, leaveMap[e.id] ?? 0);
-      const paidDays = workingDays - leaveDays;
-      const factor = paidDays / workingDays;
-      const basic = Number(e.basic_salary) * factor;
-      const hra = Number(e.hra) * factor;
-      const conveyance = 0;
-      const medical = 0;
-      const special = 0;
-      const bonus = Number((e as any).bonus ?? 0) * factor;
-      const gross = basic + hra + conveyance + medical + special + bonus;
-      const pf = Number(e.pf_amount ?? 0);
-      const esic = Number(e.basic_salary) <= 21000 ? Number(e.esic_amount ?? 0) : 0;
-      const gratuity = Number(e.gratuity_amount ?? 0);
-      const pt = gross > 15000 ? 200 : 0;
-      const tds = gross > 50000 ? gross * 0.05 : 0;
-      const leaveDeduction = (Number(e.basic_salary) / workingDays) * leaveDays * 0;
-      const totalDed = pf + esic + pt + tds + leaveDeduction;
-      return {
-        payroll_run_id: run.id, employee_id: e.id, working_days: workingDays, paid_days: paidDays,
-        basic, hra, conveyance, medical, special_allowance: special, bonus,
-        pf, esic, pt, tds, leave_deduction: leaveDeduction, gratuity,
-        gross, total_deductions: totalDed, net_pay: gross - totalDed,
-      };
+    // Paginated attendance fetch for this month
+    const attendanceRows: any[] = [];
+    let attPage = 0;
+    const pageSize = 1000;
+    while (true) {
+      const from = attPage * pageSize;
+      const to = from + pageSize - 1;
+      const { data: attData, error: attErr } = await supabase
+        .from("attendance")
+        .select("employee_id, date, status")
+        .gte("date", monthStart)
+        .lte("date", monthEnd)
+        .range(from, to);
+      if (attErr) throw attErr;
+      if (!attData || attData.length === 0) break;
+      attendanceRows.push(...attData);
+      if (attData.length < pageSize) break;
+      attPage++;
+    }
+
+    const presentDatesByEmp: Record<string, Set<string>> = {};
+    attendanceRows.forEach((a) => {
+      if ((a.status || "").toLowerCase() === "present" && a.date) {
+        if (!presentDatesByEmp[a.employee_id]) presentDatesByEmp[a.employee_id] = new Set();
+        presentDatesByEmp[a.employee_id].add(a.date);
+      }
     });
 
-    const { error: insErr } = await supabase.from("payslips").upsert(slips, { onConflict: "payroll_run_id,employee_id" });
-    if (insErr) return toast.error(insErr.message);
+    // Approved leaves overlapping this month
+    const { data: leaves } = await supabase
+      .from("leaves")
+      .select("employee_id, days, start_date, end_date")
+      .eq("status", "approved")
+      .lte("start_date", monthEnd)
+      .gte("end_date", monthStart);
 
-    const totalNet = slips.reduce((s, p) => s + p.net_pay, 0);
-    await supabase.from("payroll_runs").update({ total_net: totalNet }).eq("id", run.id);
-    toast.success(`Processed ${slips.length} payslips`);
-    qc.invalidateQueries({ queryKey: ["payroll-runs"] });
+    const leaveMap: Record<string, number> = {};
+    (leaves ?? []).forEach((l) => {
+      leaveMap[l.employee_id] = (leaveMap[l.employee_id] ?? 0) + Number(l.days || 0);
+    });
+
+    // Approved expense claims created in this month
+    const expenseMap: Record<string, number> = {};
+    if (includeApprovedExpenses) {
+      const { data: expData } = await (supabase as any)
+        .from("expense_claims")
+        .select("employee_id, amount, created_at, status")
+        .eq("status", "approved")
+        .gte("created_at", `${monthStart}T00:00:00`)
+        .lte("created_at", `${monthEnd}T23:59:59`);
+
+      (expData || []).forEach((c: any) => {
+        if (c.employee_id) {
+          expenseMap[c.employee_id] = (expenseMap[c.employee_id] || 0) + Number(c.amount || 0);
+        }
+      });
+    }
+
+    return employees.map((emp: any) => {
+      const presentDays = presentDatesByEmp[emp.id]?.size ?? 0;
+      const leaveDays = Math.min(daysInMonth, leaveMap[emp.id] ?? 0);
+      const lopDays = linkAttendanceLop
+        ? Math.max(0, daysInMonth - presentDays - leaveDays - sundays)
+        : 0;
+      const paidDays = linkAttendanceLop
+        ? Math.max(0, daysInMonth - lopDays)
+        : Math.max(0, daysInMonth - leaveDays);
+
+      return {
+        employee: emp,
+        workingDays: daysInMonth,
+        presentDays,
+        leaveDays,
+        sundays,
+        lopDays,
+        paidDays,
+        bonus: Number(emp.bonus ?? 0),
+        reimbursement: Math.round(expenseMap[emp.id] || 0),
+        otherDeduction: 0,
+      };
+    });
   };
+
+  const handleLoadPreview = async () => {
+    setIsLoadingPreview(true);
+    try {
+      const rows = await buildPreviewData();
+      if (rows) {
+        setPreviewRows(rows);
+        toast.success(`Loaded preview for ${rows.length} active employees`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to load payroll preview");
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  };
+
+  const commitPayrollRows = async (rowsToCommit: PayrollPreviewRow[]) => {
+    if (!rowsToCommit || rowsToCommit.length === 0) return;
+    setIsProcessing(true);
+    try {
+      const { data: run, error: runErr } = await supabase
+        .from("payroll_runs")
+        .upsert(
+          { period_month: month, period_year: year, status: "processed", processed_at: new Date().toISOString() },
+          { onConflict: "period_month,period_year" }
+        )
+        .select()
+        .single();
+      if (runErr || !run) {
+        toast.error(runErr?.message ?? "Failed to create payroll run");
+        return;
+      }
+
+      const slips = rowsToCommit.map((row) => {
+        const calc = computeRowSalary(row);
+        return {
+          payroll_run_id: run.id,
+          employee_id: row.employee.id,
+          working_days: row.workingDays,
+          paid_days: calc.paidDays,
+          basic: calc.basic,
+          hra: calc.hra,
+          conveyance: calc.conveyance,
+          medical: calc.medical,
+          special_allowance: calc.specialAllowance,
+          bonus: calc.bonus,
+          pf: calc.pf,
+          esic: calc.esic,
+          pt: calc.pt,
+          tds: calc.tds,
+          leave_deduction: calc.leaveDeduction,
+          gratuity: calc.gratuity,
+          gross: calc.gross,
+          total_deductions: calc.totalDed,
+          net_pay: calc.netPay,
+        };
+      });
+
+      const { error: insErr } = await supabase.from("payslips").upsert(slips, { onConflict: "payroll_run_id,employee_id" });
+      if (insErr) {
+        toast.error(insErr.message);
+        return;
+      }
+
+      const totalNet = slips.reduce((s, p) => s + p.net_pay, 0);
+      await supabase.from("payroll_runs").update({ total_net: totalNet }).eq("id", run.id);
+      toast.success(`Processed ${slips.length} payslips`);
+      setPreviewRows(null);
+      qc.invalidateQueries({ queryKey: ["payroll-runs"] });
+      qc.invalidateQueries({ queryKey: ["latest-payslips"] });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const processPayrollDirect = async () => {
+    if (previewRows) {
+      await commitPayrollRows(previewRows);
+      return;
+    }
+    setIsLoadingPreview(true);
+    try {
+      const rows = await buildPreviewData();
+      if (rows) {
+        await commitPayrollRows(rows);
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Payroll processing failed");
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  };
+
+  const updatePreviewRow = (empId: string, patch: Partial<PayrollPreviewRow>) => {
+    setPreviewRows((prev) =>
+      prev ? prev.map((r) => (r.employee.id === empId ? { ...r, ...patch } : r)) : prev
+    );
+  };
+
+  const filteredPreviewRows = useMemo(() => {
+    if (!previewRows) return [];
+    const q = previewSearch.trim().toLowerCase();
+    if (!q) return previewRows;
+    return previewRows.filter((r) =>
+      `${r.employee.full_name} ${r.employee.employee_code || ""} ${r.employee.department || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [previewRows, previewSearch]);
+
+  const previewTotals = useMemo(() => {
+    if (!previewRows) return { gross: 0, ded: 0, net: 0 };
+    return previewRows.reduce(
+      (acc, r) => {
+        const c = computeRowSalary(r);
+        return { gross: acc.gross + c.gross, ded: acc.ded + c.totalDed, net: acc.net + c.netPay };
+      },
+      { gross: 0, ded: 0, net: 0 }
+    );
+  }, [previewRows]);
 
   const lockRun = async (id: string) => {
     await supabase.from("payroll_runs").update({ status: "locked" }).eq("id", id);
@@ -158,33 +398,46 @@ function PayrollPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">Payroll</h1>
-          <p className="text-sm font-medium text-muted-foreground/60 mt-1">Execute automated payroll processing, distribute payslips, and manage compensation compliance.</p>
+          <p className="text-sm font-medium text-muted-foreground/60 mt-1">Execute attendance-linked payroll processing, review & edit before finalizing, and distribute payslips.</p>
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-6 shadow-sm border-l-4 border-l-primary">
-        <div className="flex items-center gap-3 mb-4">
-          <Play className="size-5 text-primary" />
-          <h3 className="font-semibold text-lg">Run Payroll</h3>
+      <div className="rounded-xl border bg-card p-6 shadow-sm border-l-4 border-l-primary space-y-5">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <Play className="size-5 text-primary" />
+            <h3 className="font-semibold text-lg">Run Payroll</h3>
+          </div>
+          <div className="flex items-center gap-6 flex-wrap text-xs">
+            <label className="flex items-center gap-2 cursor-pointer font-semibold">
+              <Switch checked={linkAttendanceLop} onCheckedChange={setLinkAttendanceLop} />
+              <span>Link LOP to Monthly Attendance</span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer font-semibold">
+              <Switch checked={includeApprovedExpenses} onCheckedChange={setIncludeApprovedExpenses} />
+              <span>Include Approved Reimbursements</span>
+            </label>
+          </div>
         </div>
+
         <div className="flex flex-wrap items-end gap-4">
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Select Month</Label>
-            <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
+            <Select value={String(month)} onValueChange={(v) => { setMonth(Number(v)); setPreviewRows(null); }}>
               <SelectTrigger className="w-40 bg-muted/30"><SelectValue /></SelectTrigger>
               <SelectContent>{months.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Select Year</Label>
-            <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+            <Select value={String(year)} onValueChange={(v) => { setYear(Number(v)); setPreviewRows(null); }}>
               <SelectTrigger className="w-32 bg-muted/30"><SelectValue /></SelectTrigger>
               <SelectContent>{[year - 1, year, year + 1].map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Department</Label>
-            <Select value={selDept} onValueChange={setSelDept}>
+            <Select value={selDept} onValueChange={(v) => { setSelDept(v); setPreviewRows(null); }}>
               <SelectTrigger className="w-48 bg-muted/30"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Departments</SelectItem>
@@ -192,11 +445,153 @@ function PayrollPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={processPayroll} className="gap-2 px-6 bg-primary hover:bg-primary-glow shadow-sm">
-            <Play className="size-4 fill-current" /> Execute Run
+          <Button
+            variant="outline"
+            onClick={handleLoadPreview}
+            disabled={isLoadingPreview || isProcessing}
+            className="gap-2 px-5 border-primary/30 text-primary hover:bg-primary/5"
+          >
+            <Eye className="size-4" /> {isLoadingPreview ? "Loading..." : "Preview & Edit"}
+          </Button>
+          <Button
+            onClick={processPayrollDirect}
+            disabled={isLoadingPreview || isProcessing}
+            className="gap-2 px-6 bg-primary hover:bg-primary-glow shadow-sm"
+          >
+            <Play className="size-4 fill-current" /> {isProcessing ? "Processing..." : "Execute Run"}
           </Button>
         </div>
       </div>
+
+      {/* Pre-Run Editable Preview Table */}
+      {previewRows && (
+        <div className="rounded-xl border-2 border-primary/20 bg-card shadow-md overflow-hidden animate-in fade-in duration-300">
+          <div className="bg-primary/5 px-6 py-4 border-b flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 className="font-bold text-base flex items-center gap-2">
+                <CheckCircle2 className="size-4 text-primary" />
+                Pre-Run Payroll Preview — {months[month - 1]} {year} ({previewRows.length} Employees)
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Adjust Paid Days, Bonus, Reimbursements, or Deductions before generating payslips.
+              </p>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <Input
+                value={previewSearch}
+                onChange={(e) => setPreviewSearch(e.target.value)}
+                placeholder="Search employee..."
+                className="h-9 w-48 text-xs"
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPreviewRows(null)}
+                className="gap-1 text-muted-foreground"
+              >
+                <X className="size-4" /> Close
+              </Button>
+              <Button
+                size="sm"
+                disabled={isProcessing}
+                onClick={() => commitPayrollRows(previewRows)}
+                className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              >
+                <CheckCircle2 className="size-4" />
+                {isProcessing ? "Generating..." : "Confirm & Generate Payslips"}
+              </Button>
+            </div>
+          </div>
+
+          <div className="px-6 py-3 bg-muted/30 border-b flex flex-wrap items-center gap-6 text-xs">
+            <span>Total Gross: <strong className="text-foreground">₹{previewTotals.gross.toLocaleString("en-IN")}</strong></span>
+            <span>Total Deductions: <strong className="text-rose-600">₹{previewTotals.ded.toLocaleString("en-IN")}</strong></span>
+            <span>Total Net Payout: <strong className="text-emerald-600 text-sm">₹{previewTotals.net.toLocaleString("en-IN")}</strong></span>
+          </div>
+
+          <div className="overflow-x-auto max-h-[460px]">
+            <Table>
+              <TableHeader className="bg-muted/40 sticky top-0 z-10">
+                <TableRow>
+                  <TableHead className="pl-6">Employee</TableHead>
+                  <TableHead className="text-center">Present / LOP</TableHead>
+                  <TableHead className="text-center w-24">Paid Days</TableHead>
+                  <TableHead className="text-right w-28">Bonus (₹)</TableHead>
+                  <TableHead className="text-right w-32">Reimburse (₹)</TableHead>
+                  <TableHead className="text-right w-28">Other Ded. (₹)</TableHead>
+                  <TableHead className="text-right">Gross (₹)</TableHead>
+                  <TableHead className="text-right">Ded. (₹)</TableHead>
+                  <TableHead className="text-right pr-6">Net Pay (₹)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredPreviewRows.map((row) => {
+                  const calc = computeRowSalary(row);
+                  return (
+                    <TableRow key={row.employee.id}>
+                      <TableCell className="pl-6">
+                        <p className="font-bold text-xs">{row.employee.full_name}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {row.employee.employee_code} • {row.employee.department || "General"}
+                        </p>
+                      </TableCell>
+                      <TableCell className="text-center text-xs">
+                        <span className="font-semibold text-emerald-600">{row.presentDays}P</span>
+                        {" / "}
+                        <span className="font-semibold text-amber-600">{row.leaveDays}L</span>
+                        {" / "}
+                        <span className={cn("font-semibold", row.lopDays > 0 ? "text-rose-600" : "text-muted-foreground")}>
+                          {row.lopDays} LOP
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={row.workingDays}
+                          value={row.paidDays}
+                          onChange={(e) => updatePreviewRow(row.employee.id, { paidDays: Number(e.target.value) || 0 })}
+                          className="h-8 w-16 mx-auto text-center text-xs font-bold"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={row.bonus}
+                          onChange={(e) => updatePreviewRow(row.employee.id, { bonus: Number(e.target.value) || 0 })}
+                          className="h-8 w-24 ml-auto text-right text-xs font-bold"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={row.reimbursement}
+                          onChange={(e) => updatePreviewRow(row.employee.id, { reimbursement: Number(e.target.value) || 0 })}
+                          className="h-8 w-24 ml-auto text-right text-xs font-bold"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={row.otherDeduction}
+                          onChange={(e) => updatePreviewRow(row.employee.id, { otherDeduction: Number(e.target.value) || 0 })}
+                          className="h-8 w-24 ml-auto text-right text-xs font-bold"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-semibold">₹{calc.gross.toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-right text-xs text-rose-600 font-semibold">₹{calc.totalDed.toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-right pr-6 text-xs font-black text-emerald-600">₹{calc.netPay.toLocaleString("en-IN")}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
 
       {deptSummary.length > 0 && (
         <div className="rounded-xl border bg-card shadow-sm overflow-hidden">

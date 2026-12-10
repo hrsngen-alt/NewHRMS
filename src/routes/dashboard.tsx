@@ -16,6 +16,7 @@ import Webcam from "react-webcam";
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { normalizeDepartment } from "@/lib/departments";
+import { TeamRollCallCard } from "@/components/TeamRollCallCard";
 
 export const Route = createFileRoute("/dashboard")({ component: () => <AppShell><Dashboard /></AppShell> });
 
@@ -776,6 +777,8 @@ function Dashboard() {
           </div>
         </div>
       )}
+
+      <TeamRollCallCard isAdmin={isAdmin} role={role} myEmployee={myEmployee} today={today} />
 
       <div className="grid gap-6 lg:grid-cols-12">
         {isAdmin ? (

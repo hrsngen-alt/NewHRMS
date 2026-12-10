@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2 } from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { cn } from "../lib/utils";
 import { STANDARD_DEPARTMENTS, normalizeDepartment } from "@/lib/departments";
+import { getEmployeeKycStatus } from "@/lib/kyc";
 
 export const Route = createFileRoute("/employees")({ component: () => <AppShell><EmployeesPage /></AppShell> });
 
@@ -27,11 +28,15 @@ function EmployeesPage() {
   const { hasPermission, isLoading: permsLoading } = usePermissions();
   const [q, setQ] = useState("");
   const [deptFilter, setDeptFilter] = useState("all");
+  const [kycFilter, setKycFilter] = useState<"all" | "incomplete" | "complete">("all");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<any>(null);
   const [viewingEmployee, setViewingEmployee] = useState<any>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isBulkEditOpen, setIsBulkEditOpen] = useState(false);
+  const [bulkField, setBulkField] = useState<"reporting_manager" | "department" | "attendance_policy_id">("reporting_manager");
+  const [bulkValue, setBulkValue] = useState<string>("");
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<HTMLInputElement>(null);
 
@@ -45,6 +50,15 @@ function EmployeesPage() {
       if (!res) return [];
       const finalData = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
       return (finalData as any[]) || [];
+    },
+  });
+
+  const { data: attendancePolicies = [] } = useQuery({
+    queryKey: ["attendance-policies-for-bulk"],
+    enabled: role === "admin",
+    queryFn: async () => {
+      const { data } = await (supabase as any).from("attendance_policies").select("id, name").order("name");
+      return (data as any[]) || [];
     },
   });
 
@@ -69,7 +83,7 @@ function EmployeesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [q, deptFilter]);
+  }, [q, deptFilter, kycFilter]);
 
   useEffect(() => {
     if (employees.length > 0 && !open) {
@@ -90,7 +104,13 @@ function EmployeesPage() {
   const filtered = employees.filter((e) => {
     const matchesQ = `${e.full_name} ${e.email} ${e.employee_code} ${e.department ?? ""}`.toLowerCase().includes(q.toLowerCase());
     const matchesDept = deptFilter === "all" || normalizeDepartment(e.department) === deptFilter;
-    return matchesQ && matchesDept;
+    if (!matchesQ || !matchesDept) return false;
+    if (kycFilter !== "all") {
+      const kyc = getEmployeeKycStatus(e);
+      if (kycFilter === "incomplete" && kyc.isComplete) return false;
+      if (kycFilter === "complete" && !kyc.isComplete) return false;
+    }
+    return true;
   });
 
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
@@ -395,49 +415,156 @@ function EmployeesPage() {
             </Button>
             
             {selectedIds.size > 0 && (
-              <Button 
-                className="gap-2 bg-indigo-600 hover:bg-indigo-700 animate-in zoom-in duration-200"
-                disabled={busy}
-                onClick={async () => {
-                  const pending = employees.filter(e => selectedIds.has(e.id) && !e.user_id);
-                  if (pending.length === 0) return toast.info("Selected employees already have accounts!");
-                  if (!confirm(`Send welcome invites to ${pending.length} selected employees?`)) return;
-                  
-                  setBusy(true);
-                  let success = 0;
-                  let failed = 0;
-                  for (const emp of pending) {
-                    try {
-                      // 1. Securely pre-create the user in auth.users
-                      const { data: userId, error: rpcError } = await supabase.rpc('create_invited_user', {
-                        p_email: emp.email,
-                        p_full_name: emp.full_name
-                      });
-                      if (rpcError) throw rpcError;
+              <>
+                <Button
+                  variant="outline"
+                  className="gap-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50 animate-in zoom-in duration-200"
+                  disabled={busy}
+                  onClick={() => {
+                    setBulkValue("");
+                    setIsBulkEditOpen(true);
+                  }}
+                >
+                  <UserCog className="size-4" /> Bulk Edit ({selectedIds.size})
+                </Button>
+                <Button 
+                  className="gap-2 bg-indigo-600 hover:bg-indigo-700 animate-in zoom-in duration-200"
+                  disabled={busy}
+                  onClick={async () => {
+                    const pending = employees.filter(e => selectedIds.has(e.id) && !e.user_id);
+                    if (pending.length === 0) return toast.info("Selected employees already have accounts!");
+                    if (!confirm(`Send welcome invites to ${pending.length} selected employees?`)) return;
+                    
+                    setBusy(true);
+                    let success = 0;
+                    let failed = 0;
+                    for (const emp of pending) {
+                      try {
+                        // 1. Securely pre-create the user in auth.users
+                        const { data: userId, error: rpcError } = await supabase.rpc('create_invited_user', {
+                          p_email: emp.email,
+                          p_full_name: emp.full_name
+                        });
+                        if (rpcError) throw rpcError;
 
-                      // 2. Trigger the reset password / onboarding email
-                      const { error } = await supabase.auth.resetPasswordForEmail(emp.email, {
-                        redirectTo: `${window.location.origin}/reset-password`,
-                      });
-                      if (error) throw error;
-                      success++;
-                    } catch (err) {
-                      console.error(`Failed to invite ${emp.email}:`, err);
-                      failed++;
+                        // 2. Trigger the reset password / onboarding email
+                        const { error } = await supabase.auth.resetPasswordForEmail(emp.email, {
+                          redirectTo: `${window.location.origin}/reset-password`,
+                        });
+                        if (error) throw error;
+                        success++;
+                      } catch (err) {
+                        console.error(`Failed to invite ${emp.email}:`, err);
+                        failed++;
+                      }
                     }
-                  }
-                  if (failed > 0) {
-                    toast.success(`Invited ${success} employees. Failed to invite ${failed}.`);
-                  } else {
-                    toast.success(`Sent ${success} invites!`);
-                  }
-                  setSelectedIds(new Set());
-                  setBusy(false);
-                }}
-              >
-                <Users className="size-4" /> Invite Selected ({selectedIds.size})
-              </Button>
+                    if (failed > 0) {
+                      toast.success(`Invited ${success} employees. Failed to invite ${failed}.`);
+                    } else {
+                      toast.success(`Sent ${success} invites!`);
+                    }
+                    setSelectedIds(new Set());
+                    setBusy(false);
+                  }}
+                >
+                  <Users className="size-4" /> Invite Selected ({selectedIds.size})
+                </Button>
+              </>
             )}
+
+            {/* Bulk Edit Selected Employees Dialog */}
+            <Dialog open={isBulkEditOpen} onOpenChange={setIsBulkEditOpen}>
+              <DialogContent className="sm:max-w-md rounded-2xl">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <UserCog className="size-5 text-primary" /> Bulk Update {selectedIds.size} Employee(s)
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 py-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Field to Update</Label>
+                    <Select
+                      value={bulkField}
+                      onValueChange={(v: any) => {
+                        setBulkField(v);
+                        setBulkValue("");
+                      }}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="reporting_manager">Reporting Manager</SelectItem>
+                        <SelectItem value="department">Department</SelectItem>
+                        <SelectItem value="attendance_policy_id">Attendance Policy</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">New Value</Label>
+                    {bulkField === "department" ? (
+                      <Select value={bulkValue} onValueChange={setBulkValue}>
+                        <SelectTrigger><SelectValue placeholder="Select department..." /></SelectTrigger>
+                        <SelectContent>
+                          {STANDARD_DEPARTMENTS.map((d) => (
+                            <SelectItem key={d} value={d}>{d}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : bulkField === "attendance_policy_id" ? (
+                      <Select value={bulkValue} onValueChange={setBulkValue}>
+                        <SelectTrigger><SelectValue placeholder="Select attendance policy..." /></SelectTrigger>
+                        <SelectContent>
+                          {attendancePolicies.map((p: any) => (
+                            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Select value={bulkValue} onValueChange={setBulkValue}>
+                        <SelectTrigger><SelectValue placeholder="Select reporting manager..." /></SelectTrigger>
+                        <SelectContent>
+                          {employees
+                            .filter((e) => (e.status || "").toLowerCase() === "active")
+                            .map((e) => (
+                              <SelectItem key={e.id} value={e.full_name}>{e.full_name} ({e.employee_code})</SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsBulkEditOpen(false)}>Cancel</Button>
+                  <Button
+                    disabled={busy || !bulkValue}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        const ids = Array.from(selectedIds);
+                        const patch =
+                          bulkField === "department"
+                            ? { department: normalizeDepartment(bulkValue) }
+                            : bulkField === "attendance_policy_id"
+                            ? { attendance_policy_id: bulkValue }
+                            : { reporting_manager: bulkValue };
+                        const { error } = await supabase.from("employees").update(patch).in("id", ids);
+                        if (error) throw error;
+                        toast.success(`Updated ${ids.length} employee(s) successfully.`);
+                        setIsBulkEditOpen(false);
+                        setSelectedIds(new Set());
+                        qc.invalidateQueries({ queryKey: ["employees"] });
+                      } catch (err: any) {
+                        toast.error(err.message || "Bulk update failed");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {busy ? "Updating..." : "Apply to Selected"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
             <Button 
               variant="outline" 
@@ -691,6 +818,17 @@ function EmployeesPage() {
               ))}
             </SelectContent>
           </Select>
+          <div className="h-6 w-px bg-border mx-1 hidden sm:block" />
+          <Select value={kycFilter} onValueChange={(v: any) => setKycFilter(v)}>
+            <SelectTrigger className="w-44 border-0 bg-transparent shadow-none focus:ring-0 text-xs font-semibold uppercase">
+              <SelectValue placeholder="All KYC Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All KYC Status</SelectItem>
+              <SelectItem value="incomplete">Incomplete KYC (&lt;100%)</SelectItem>
+              <SelectItem value="complete">Complete KYC (100%)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         {/* Desktop Table View */}
         <div className="hidden md:block overflow-x-auto">
@@ -719,12 +857,15 @@ function EmployeesPage() {
                 <TableHead>Employee Name</TableHead>
                 <TableHead>Work Email</TableHead>
                 <TableHead>Department</TableHead>
+                <TableHead className="text-center">KYC Status</TableHead>
                 <TableHead className="text-right">Monthly Basic</TableHead>
                 {isAdmin && <TableHead className="w-24"></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedEmployees.map((e) => (
+              {paginatedEmployees.map((e) => {
+                const kyc = getEmployeeKycStatus(e);
+                return (
                 <TableRow key={e.id} className={cn("group hover:bg-primary/5", selectedIds.has(e.id) && "bg-primary/5")}>
                   {isAdmin && (
                     <TableCell>
@@ -750,6 +891,22 @@ function EmployeesPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground">{e.email}</TableCell>
                   <TableCell>{e.department}</TableCell>
+                  <TableCell className="text-center">
+                    <span
+                      title={kyc.isComplete ? "All KYC & Bank fields complete" : `Missing: ${kyc.missingFields.join(", ")}`}
+                      className={cn(
+                        "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black cursor-help",
+                        kyc.isComplete
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          : kyc.percent >= 70
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                          : "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                      )}
+                    >
+                      {kyc.isComplete && <CheckCircle2 className="size-3" />}
+                      {kyc.percent}%
+                    </span>
+                  </TableCell>
                   <TableCell className="text-right font-medium">₹{Number(e.basic_salary).toLocaleString("en-IN")}</TableCell>
                   {isAdmin && (
                     <TableCell>
@@ -798,7 +955,8 @@ function EmployeesPage() {
                     </TableCell>
                   )}
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -891,6 +1049,24 @@ function EmployeesPage() {
                 <div>
                   <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/60 block">Monthly Basic</span>
                   <span className="font-bold text-foreground">₹{Number(e.basic_salary).toLocaleString("en-IN")}</span>
+                </div>
+                <div className="col-span-2 flex items-center justify-between pt-1 border-t border-border/50">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/60">KYC Completion</span>
+                  {(() => {
+                    const kyc = getEmployeeKycStatus(e);
+                    return (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black",
+                          kyc.isComplete
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                        )}
+                      >
+                        {kyc.percent}% {!kyc.isComplete && `(Missing: ${kyc.missingFields.slice(0, 2).join(", ")}${kyc.missingFields.length > 2 ? "..." : ""})`}
+                      </span>
+                    );
+                  })()}
                 </div>
               </div>
             </div>

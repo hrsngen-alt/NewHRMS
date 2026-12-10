@@ -19,7 +19,7 @@ import {
   ListFilter, LayoutGrid, Pencil, Trash2, Mail, Download, FileSpreadsheet,
   AlertTriangle, ShieldCheck, Calendar, Filter, Check, Plane, Train, Fuel,
   Car, Utensils, Hotel, MoreHorizontal, Sparkles, RefreshCw, Paperclip, ArrowUpDown,
-  Save
+  Save, ChevronLeft, ChevronRight
 } from "lucide-react";
 import { useState, useRef, useMemo, useEffect } from "react";
 import { toast } from "sonner";
@@ -142,8 +142,9 @@ function ExpensesPage() {
   });
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
 
-  // Row Attachments Dialog State
+  // Row Attachments Dialog State & Side-by-Side Audit Drawer State
   const [attachmentRowIndex, setAttachmentRowIndex] = useState<number | null>(null);
+  const [auditRowIndex, setAuditRowIndex] = useState<number | null>(null);
   const [attachmentExpenseType, setAttachmentExpenseType] = useState<string>("otherExpenses");
   const [isUploadingBill, setIsUploadingBill] = useState(false);
   const billFileInputRef = useRef<HTMLInputElement>(null);
@@ -2071,7 +2072,13 @@ function ExpensesPage() {
       </Dialog>
 
       {/* 20-DAY DAILY EXPENSE CLAIM SHEET DIALOG (FULL-SCREEN SPREADSHEET EDITOR) */}
-      <Dialog open={isBatchEditorOpen} onOpenChange={setIsBatchEditorOpen}>
+      <Dialog
+        open={isBatchEditorOpen}
+        onOpenChange={(open) => {
+          setIsBatchEditorOpen(open);
+          if (!open) setAuditRowIndex(null);
+        }}
+      >
         <DialogContent className="max-w-[96vw] w-[96vw] h-[92vh] rounded-[2rem] p-0 overflow-hidden flex flex-col border-none shadow-2xl bg-card">
           {selectedBatch && (
             !isAuthorized && (!isManager || !teamEmployeeIds.includes(selectedBatch.employeeId)) && selectedBatch.employeeId !== myEmployee?.id ? (
@@ -2088,14 +2095,53 @@ function ExpensesPage() {
             ) : (
             <div className="flex flex-col h-full">
               {/* Header - Daylight Theme */}
-              <div className="p-6 bg-white dark:bg-slate-900 text-foreground shrink-0 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 text-foreground shrink-0 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-3">
-                    <h2 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                       <FileSpreadsheet className="size-6 text-emerald-600" />
                       Daily Expense Claim Sheet (20 Days)
                     </h2>
                     {renderBatchStatusBadge(selectedBatch.status)}
+                    {(() => {
+                      const curIdx = filteredBatches.findIndex((b) => b.id === selectedBatch.id);
+                      if (curIdx < 0 || filteredBatches.length <= 1) return null;
+                      return (
+                        <div className="flex items-center gap-1 ml-1 bg-muted/60 rounded-xl p-0.5 border">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            disabled={curIdx === 0}
+                            className="size-7 rounded-lg"
+                            title="Previous employee batch"
+                            onClick={() => {
+                              setSelectedBatch(filteredBatches[curIdx - 1]);
+                              setAuditRowIndex(null);
+                            }}
+                          >
+                            <ChevronLeft className="size-4" />
+                          </Button>
+                          <span className="text-[10px] font-black px-1.5 text-muted-foreground">
+                            {curIdx + 1} / {filteredBatches.length}
+                          </span>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            disabled={curIdx >= filteredBatches.length - 1}
+                            className="size-7 rounded-lg"
+                            title="Next employee batch"
+                            onClick={() => {
+                              setSelectedBatch(filteredBatches[curIdx + 1]);
+                              setAuditRowIndex(null);
+                            }}
+                          >
+                            <ChevronRight className="size-4" />
+                          </Button>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <p className="text-xs text-muted-foreground font-medium mt-1">
                     Employee: <span className="font-black text-foreground">{selectedBatch.employeeName}</span> ({selectedBatch.designation}) • Period: {selectedBatch.startDate} to {selectedBatch.endDate}
@@ -2106,6 +2152,24 @@ function ExpensesPage() {
                   const isBatchEditable = isAuthorized || (selectedBatch.employeeId === myEmployee?.id && (selectedBatch.status === "draft" || selectedBatch.status === "pending_manager" || selectedBatch.status === "pending"));
                   return (
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <Button
+                        variant={auditRowIndex !== null ? "default" : "outline"}
+                        size="sm"
+                        className="h-10 rounded-xl font-bold gap-2 text-xs shadow-sm"
+                        onClick={() => {
+                          if (auditRowIndex !== null) {
+                            setAuditRowIndex(null);
+                          } else {
+                            const firstInteresting = selectedBatch.rows.findIndex(
+                              (r) => (r.attachments || []).length > 0 || r.exceptions.length > 0 || r.totalExpense > 0
+                            );
+                            setAuditRowIndex(firstInteresting >= 0 ? firstInteresting : 0);
+                          }
+                        }}
+                      >
+                        <Eye className="size-4" /> {auditRowIndex !== null ? "Hide Audit Drawer" : "Audit Side-by-Side"}
+                      </Button>
+
                       <Button
                         variant="outline"
                         size="sm"
@@ -2200,35 +2264,43 @@ function ExpensesPage() {
                 </div>
               </div>
 
-              {/* Editable Spreadsheet Table */}
-              <div className="flex-1 overflow-auto">
-                <Table className="min-w-[1300px]">
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800/80 sticky top-0 z-20 shadow-sm text-[10px]">
-                    <TableRow>
-                      <TableHead className="font-black uppercase w-24">Date</TableHead>
-                      <TableHead className="font-black uppercase text-center w-28">Check-In / Out</TableHead>
-                      <TableHead className="font-black uppercase text-center w-24">Doctor Visits</TableHead>
-                      <TableHead className="font-black uppercase text-center w-28">DA Rule & Rate</TableHead>
-                      <TableHead className="font-black uppercase text-center w-24">DA Payable</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Air Fare (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Rail Fare (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Petrol (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Local (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Food (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Lodging (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-24">Other (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-right w-28">Total Exp (₹)</TableHead>
-                      <TableHead className="font-black uppercase text-center w-24">Bills Attached</TableHead>
-                      <TableHead className="font-black uppercase w-48">Remarks / Notes</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {selectedBatch.rows.map((r, rowIdx) => {
-                      const isEligible = r.daEligibility === "Eligible";
-                      const isBatchEditable = isAuthorized || selectedBatch.status === "draft" || selectedBatch.status === "pending_manager" || selectedBatch.status === "pending";
-                      return (
-                        <TableRow key={r.date} className="hover:bg-muted/40 transition-colors">
-                          <TableCell className="font-black text-xs whitespace-nowrap">{r.date}</TableCell>
+              {/* Editable Spreadsheet Table + Side-by-Side Audit Drawer */}
+              <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+                <div className="flex-1 overflow-auto">
+                  <Table className="min-w-[1300px]">
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800/80 sticky top-0 z-20 shadow-sm text-[10px]">
+                      <TableRow>
+                        <TableHead className="font-black uppercase w-28">Date</TableHead>
+                        <TableHead className="font-black uppercase text-center w-28">Check-In / Out</TableHead>
+                        <TableHead className="font-black uppercase text-center w-24">Doctor Visits</TableHead>
+                        <TableHead className="font-black uppercase text-center w-28">DA Rule & Rate</TableHead>
+                        <TableHead className="font-black uppercase text-center w-24">DA Payable</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Air Fare (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Rail Fare (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Petrol (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Local (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Food (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Lodging (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-24">Other (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-right w-28">Total Exp (₹)</TableHead>
+                        <TableHead className="font-black uppercase text-center w-28">Bills / Audit</TableHead>
+                        <TableHead className="font-black uppercase w-48">Remarks / Notes</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {selectedBatch.rows.map((r, rowIdx) => {
+                        const isEligible = r.daEligibility === "Eligible";
+                        const isBatchEditable = isAuthorized || selectedBatch.status === "draft" || selectedBatch.status === "pending_manager" || selectedBatch.status === "pending";
+                        const isAuditingRow = auditRowIndex === rowIdx;
+                        return (
+                          <TableRow key={r.date} className={cn("hover:bg-muted/40 transition-colors", isAuditingRow && "bg-primary/5 ring-1 ring-inset ring-primary/30")}>
+                            <TableCell
+                              className="font-black text-xs whitespace-nowrap cursor-pointer hover:text-primary"
+                              onClick={() => setAuditRowIndex(rowIdx)}
+                              title="Click to inspect day in side-by-side audit drawer"
+                            >
+                              {r.date}
+                            </TableCell>
 
                           <TableCell className="text-center text-xs">
                             <div className="flex flex-col items-center">
@@ -2432,24 +2504,36 @@ function ExpensesPage() {
                           </TableCell>
 
                           <TableCell className="text-center p-1">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className={cn(
-                                "h-8 px-2 rounded-lg text-xs gap-1 font-bold",
-                                (r.attachments || []).length > 0
-                                  ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                  : r.billMissing
-                                  ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                  : "text-muted-foreground"
-                              )}
-                              onClick={() => {
-                                setAttachmentRowIndex(rowIdx);
-                              }}
-                            >
-                              <Paperclip className="size-3.5" />
-                              {(r.attachments || []).length}
-                            </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className={cn(
+                                  "h-8 px-2 rounded-lg text-xs gap-1 font-bold",
+                                  (r.attachments || []).length > 0
+                                    ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                    : r.billMissing
+                                    ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                    : "text-muted-foreground"
+                                )}
+                                onClick={() => {
+                                  setAttachmentRowIndex(rowIdx);
+                                }}
+                                title="Upload or manage bills"
+                              >
+                                <Paperclip className="size-3.5" />
+                                {(r.attachments || []).length}
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant={isAuditingRow ? "default" : "ghost"}
+                                className="size-7 rounded-lg"
+                                onClick={() => setAuditRowIndex(isAuditingRow ? null : rowIdx)}
+                                title="Side-by-side day audit & receipt preview"
+                              >
+                                <Eye className="size-3.5" />
+                              </Button>
+                            </div>
                           </TableCell>
 
                           <TableCell className="p-1">
@@ -2482,6 +2566,178 @@ function ExpensesPage() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
+
+                {/* Side-by-Side Day Audit & Receipt Preview Drawer */}
+                {auditRowIndex !== null && selectedBatch.rows[auditRowIndex] && (() => {
+                  const auditRow = selectedBatch.rows[auditRowIndex];
+                  const expenseItems = [
+                    { label: "Air Fare", val: auditRow.airFare },
+                    { label: "Rail Fare", val: auditRow.railFare },
+                    { label: "Petrol / Road", val: auditRow.petrolRoad },
+                    { label: "Local Travel", val: auditRow.localTravel },
+                    { label: "Food / Lunch", val: auditRow.lunchDinner },
+                    { label: "Lodging / Hotel", val: auditRow.lodging },
+                    { label: "Other", val: auditRow.otherExpenses },
+                  ].filter((x) => Number(x.val) > 0);
+                  const atts = auditRow.attachments || [];
+
+                  return (
+                    <aside className="w-full lg:w-[370px] shrink-0 border-t lg:border-t-0 lg:border-l bg-muted/15 flex flex-col overflow-hidden">
+                      <div className="p-4 border-b bg-card flex items-center justify-between gap-2 shrink-0">
+                        <div>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-primary">Day Audit Drawer</p>
+                          <p className="text-sm font-black">{auditRow.date}</p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="size-7 rounded-lg"
+                            disabled={auditRowIndex <= 0}
+                            onClick={() => setAuditRowIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
+                            title="Previous Day"
+                          >
+                            <ChevronLeft className="size-3.5" />
+                          </Button>
+                          <span className="text-[10px] font-bold px-1 text-muted-foreground">
+                            {auditRowIndex + 1}/{selectedBatch.rows.length}
+                          </span>
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="size-7 rounded-lg"
+                            disabled={auditRowIndex >= selectedBatch.rows.length - 1}
+                            onClick={() => setAuditRowIndex((i) => (i !== null && i < selectedBatch.rows.length - 1 ? i + 1 : i))}
+                            title="Next Day"
+                          >
+                            <ChevronRight className="size-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 rounded-lg ml-1"
+                            onClick={() => setAuditRowIndex(null)}
+                            title="Close audit drawer"
+                          >
+                            <X className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+                        {/* Attendance + Doctor Visits + DA Proof */}
+                        <div className="grid grid-cols-3 gap-2">
+                          <div className="p-2.5 rounded-xl bg-card border">
+                            <span className="text-[9px] font-bold uppercase text-muted-foreground block">Attendance</span>
+                            <span className={cn("font-bold block mt-0.5", auditRow.checkInValid ? "text-emerald-600" : "text-rose-500")}>
+                              In: {auditRow.checkIn || "✗"}
+                            </span>
+                            <span className={cn("font-bold block", auditRow.checkOutValid ? "text-emerald-600" : "text-rose-500")}>
+                              Out: {auditRow.checkOut || "✗"}
+                            </span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-card border">
+                            <span className="text-[9px] font-bold uppercase text-muted-foreground block">Doctor Visits</span>
+                            <span className="text-lg font-black text-indigo-600 block mt-0.5">{auditRow.doctorVisits}</span>
+                            <span className="text-[9px] text-muted-foreground">{auditRow.daRule}</span>
+                          </div>
+                          <div className="p-2.5 rounded-xl bg-card border">
+                            <span className="text-[9px] font-bold uppercase text-muted-foreground block">DA Payable</span>
+                            <span className="text-lg font-black text-emerald-600 block mt-0.5">₹{auditRow.daPayable}</span>
+                            <span className="text-[9px] text-muted-foreground">{auditRow.daEligibility}</span>
+                          </div>
+                        </div>
+
+                        {/* Outstation Breakdown */}
+                        <div className="p-3 rounded-xl bg-card border space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Outstation Breakdown</span>
+                            <span className="font-black text-sm">₹{auditRow.totalExpense}</span>
+                          </div>
+                          {expenseItems.length === 0 ? (
+                            <p className="text-muted-foreground italic">No outstation expenses claimed this day.</p>
+                          ) : (
+                            <div className="space-y-1">
+                              {expenseItems.map((it) => (
+                                <div key={it.label} className="flex justify-between">
+                                  <span className="text-muted-foreground">{it.label}</span>
+                                  <span className="font-bold">₹{Number(it.val).toLocaleString("en-IN")}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Flags / Remarks */}
+                        {(auditRow.exceptions.length > 0 || auditRow.remarks) && (
+                          <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 block">Flags & Remarks</span>
+                            {auditRow.exceptions.map((ex, i) => (
+                              <p key={i} className="text-rose-600 dark:text-rose-400 font-bold">• {ex}</p>
+                            ))}
+                            {auditRow.remarks && (
+                              <p className="text-foreground font-medium">Note: {auditRow.remarks}</p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Inline Receipt Previews */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                              Receipts & Bills ({atts.length})
+                            </span>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 text-[10px] font-bold rounded-lg gap-1"
+                              onClick={() => setAttachmentRowIndex(auditRowIndex)}
+                            >
+                              <Paperclip className="size-3" /> Attach / Edit
+                            </Button>
+                          </div>
+
+                          {atts.length === 0 ? (
+                            <div className="p-4 text-center rounded-xl border border-dashed text-muted-foreground italic">
+                              No bills attached for {auditRow.date}.
+                            </div>
+                          ) : (
+                            <div className="space-y-2.5">
+                              {atts.map((att, idx) => {
+                                const isPdf = att.name?.toLowerCase().endsWith(".pdf") || att.url?.toLowerCase().includes(".pdf");
+                                return (
+                                  <div key={idx} className="rounded-xl border bg-card overflow-hidden">
+                                    <div className="p-2 flex items-center justify-between gap-2 border-b bg-muted/30">
+                                      <span className="font-bold truncate text-[11px]" title={att.name}>{att.name}</span>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <Badge variant="secondary" className="text-[9px] uppercase">{att.expenseType}</Badge>
+                                        {att.url && (
+                                          <a href={att.url} target="_blank" rel="noreferrer" className="text-primary hover:underline font-bold text-[10px] px-1">
+                                            Open
+                                          </a>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {att.url && !isPdf && (
+                                      <a href={att.url} target="_blank" rel="noreferrer" className="block bg-black/5">
+                                        <img
+                                          src={att.url}
+                                          alt={att.name}
+                                          className="w-full max-h-48 object-contain mx-auto"
+                                        />
+                                      </a>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </aside>
+                  );
+                })()}
               </div>
             </div>
           ))}
