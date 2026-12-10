@@ -42,9 +42,9 @@ function ResignationPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [viewingEmployee, setViewingEmployee] = useState<any>(null);
 
-  // Fetch Resignations
+  // Fetch Resignations (plus any employees marked Resigned without a resignations row)
   const { data: resignations = [], isLoading } = useQuery({
-    queryKey: ["resignations"],
+    queryKey: ["resignations", isAdmin, employeeId],
     queryFn: async () => {
       let query = (supabase.from("resignations" as any) as any).select("*, employees(*)");
       
@@ -54,7 +54,73 @@ function ResignationPage() {
       
       const { data, error } = await query.order("created_at", { ascending: false });
       if (error) throw error;
-      return data;
+      const rows = (data as any[]) || [];
+
+      if (!isAdmin) return rows;
+
+      const [resignedEmpsRes, logsRes, allEmpsRes] = await Promise.all([
+        (supabase.from("employees") as any).select("*").ilike("status", "resigned"),
+        (supabase.from("employee_access_logs" as any) as any)
+          .select("*")
+          .eq("action", "Disabled")
+          .eq("reason", "Resignation")
+          .order("created_at", { ascending: false }),
+        (supabase.from("employees") as any).select("id, user_id, full_name"),
+      ]);
+
+      const approverNameById: Record<string, string> = {};
+      ((allEmpsRes.data as any[]) || []).forEach((e: any) => {
+        if (e.id) approverNameById[e.id] = e.full_name;
+        if (e.user_id) approverNameById[e.user_id] = e.full_name;
+      });
+
+      const hydratedRows = rows.map((r: any) => ({
+        ...r,
+        approved_by_name: r.approved_by ? approverNameById[r.approved_by] || r.approved_by : null,
+      }));
+
+      const resignedEmpIdsWithActiveRow = new Set(
+        hydratedRows
+          .filter((r: any) => r.status !== "withdrawn" && r.status !== "rejected")
+          .map((r: any) => r.employee_id)
+      );
+
+      const logsByEmpId: Record<string, any> = {};
+      ((logsRes.data as any[]) || []).forEach((log: any) => {
+        if (log.employee_id && !logsByEmpId[log.employee_id]) {
+          logsByEmpId[log.employee_id] = log;
+        }
+      });
+
+      const syntheticRows = ((resignedEmpsRes.data as any[]) || [])
+        .filter((emp: any) => !resignedEmpIdsWithActiveRow.has(emp.id))
+        .map((emp: any) => {
+          const log = logsByEmpId[emp.id];
+          const notes: string = log?.notes || "";
+          const lwdMatch = notes.match(/\(Last working day:\s*(\d{4}-\d{2}-\d{2})\)/i);
+          const parsedLastDay = lwdMatch?.[1] || (log?.created_at ? log.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10));
+          const parsedReason = notes.replace(/\s*\(Last working day:\s*\d{4}-\d{2}-\d{2}\)\s*/i, "").trim() || "Marked Resigned via Exit Workflow";
+          const appliedDate = log?.created_at ? log.created_at.slice(0, 10) : (emp.updated_at?.slice(0, 10) || new Date().toISOString().slice(0, 10));
+          const performerId = log?.performed_by || null;
+
+          return {
+            id: `emp-resigned-${emp.id}`,
+            employee_id: emp.id,
+            resignation_date: appliedDate,
+            last_working_day: parsedLastDay,
+            reason: parsedReason,
+            status: "approved",
+            approved_by: performerId,
+            approved_by_name: performerId ? approverNameById[performerId] || performerId : "Admin",
+            created_at: log?.created_at || emp.updated_at || new Date().toISOString(),
+            employees: emp,
+            isSynthetic: true,
+          };
+        });
+
+      return [...hydratedRows, ...syntheticRows].sort(
+        (a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      );
     },
     enabled: !!user
   });
@@ -108,7 +174,7 @@ function ResignationPage() {
     try {
       const updates: any = { 
         status, 
-        approved_by: myEmployee?.full_name || "Admin" 
+        approved_by: user?.id || null 
       };
 
       if (status === "approved") {
@@ -170,11 +236,22 @@ function ResignationPage() {
     if (!selectedRequest || !finalDate) return;
     setBusy(true);
     try {
-      const { error } = await (supabase.from("resignations" as any) as any).update({ 
-        last_working_day: finalDate 
-      }).eq("id", selectedRequest.id);
-      
-      if (error) throw error;
+      if (selectedRequest.isSynthetic) {
+        const { error } = await (supabase.from("resignations" as any) as any).insert({
+          employee_id: selectedRequest.employee_id,
+          resignation_date: selectedRequest.resignation_date || new Date().toISOString().slice(0, 10),
+          last_working_day: finalDate,
+          reason: selectedRequest.reason || "Resigned",
+          status: "approved",
+          approved_by: user?.id || null,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase.from("resignations" as any) as any).update({ 
+          last_working_day: finalDate 
+        }).eq("id", selectedRequest.id);
+        if (error) throw error;
+      }
       toast.success("Exit date updated successfully.");
       setSelectedRequest(null);
       setFinalDate("");
@@ -255,7 +332,7 @@ function ResignationPage() {
 
         <div className={cn("space-y-6", isAdmin ? "lg:col-span-12" : "lg:col-span-8")}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-             <h2 className="text-xl font-black tracking-tight">{isAdmin ? "Pending Applications" : "Application History"}</h2>
+             <h2 className="text-xl font-black tracking-tight">{isAdmin ? "Resignation Applications" : "Application History"}</h2>
              {isAdmin && (
                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
                  <div className="relative w-full sm:w-64">
@@ -331,7 +408,7 @@ function ResignationPage() {
                            {r.status}
                          </Badge>
                          {r.status !== 'pending' && r.approved_by && (
-                           <div className="text-[10px] text-muted-foreground mt-1">by {r.approved_by}</div>
+                           <div className="text-[10px] text-muted-foreground mt-1">by {r.approved_by_name || r.approved_by}</div>
                          )}
                       </TableCell>
                       <TableCell className="text-right pr-6">
@@ -420,7 +497,7 @@ function ResignationPage() {
                         {r.status}
                       </Badge>
                       {r.status !== 'pending' && r.approved_by && (
-                        <div className="text-[10px] text-muted-foreground">by {r.approved_by}</div>
+                        <div className="text-[10px] text-muted-foreground">by {r.approved_by_name || r.approved_by}</div>
                       )}
                     </div>
                   </div>

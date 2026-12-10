@@ -52,7 +52,7 @@ export function InitiateExitDialog({
   onExited,
 }: InitiateExitDialogProps) {
   const qc = useQueryClient();
-  const { employeeId: adminEmpId } = useAuth();
+  const { employeeId: adminEmpId, user } = useAuth();
   const today = new Date().toISOString().slice(0, 10);
 
   const [exitType, setExitType] = useState<"Terminated" | "Resigned">("Resigned");
@@ -95,7 +95,7 @@ export function InitiateExitDialog({
 
       if (empErr) throw empErr;
 
-      // 2. If company-initiated termination, record in terminations ledger
+      // 2. Record exit in the corresponding offboarding ledger
       if (exitType === "Terminated") {
         const { error: termErr } = await (supabase.from("terminations" as any) as any).insert({
           employee_id: employee.id,
@@ -113,6 +113,16 @@ export function InitiateExitDialog({
           audit_ip_address: "web_client",
         });
         if (termErr) console.error("Termination ledger insert warning:", termErr);
+      } else {
+        const { error: resErr } = await (supabase.from("resignations" as any) as any).insert({
+          employee_id: employee.id,
+          resignation_date: today,
+          last_working_day: lastWorkingDate,
+          reason: `${reasonCategory}: ${reasonNotes.trim()}`,
+          status: "approved",
+          approved_by: user?.id || null,
+        });
+        if (resErr) console.error("Resignation ledger insert warning:", resErr);
       }
 
       // 3. Log access revocation in employee_access_logs
@@ -139,6 +149,7 @@ export function InitiateExitDialog({
       qc.invalidateQueries({ queryKey: ["employee-360-exit", employee.id] });
       qc.invalidateQueries({ queryKey: ["employees-360-list"] });
       qc.invalidateQueries({ queryKey: ["employee-access-list"] });
+      qc.invalidateQueries({ queryKey: ["resignations"] });
       qc.invalidateQueries({ queryKey: ["terminations"] });
       qc.invalidateQueries({ queryKey: ["active-employees-term"] });
       qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
