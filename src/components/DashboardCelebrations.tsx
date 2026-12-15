@@ -228,8 +228,34 @@ function CelebrationSection({
                   </p>
                 ) : null}
 
-                {/* Hover Overlay: Wish Button + Wish Message Preview */}
-                <div className="pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute inset-0 rounded-xl bg-slate-900/92 dark:bg-slate-950/95 text-white p-2.5 flex flex-col justify-between items-center z-20 shadow-lg">
+                {/* Mobile PWA visible Wish tap button (no hover required) */}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenWish(item);
+                  }}
+                  className={cn(
+                    "md:hidden mt-2 w-full h-6 px-2 text-[10px] font-bold rounded-lg gap-1",
+                    sentWish
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                  )}
+                >
+                  {sentWish ? (
+                    <>
+                      <Check className="size-2.5" /> Wished
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="size-2.5" /> Wish
+                    </>
+                  )}
+                </Button>
+
+                {/* Desktop Hover Overlay: Wish Button + Wish Message Preview */}
+                <div className="hidden md:flex pointer-events-none group-hover:pointer-events-auto opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute inset-0 rounded-xl bg-slate-900/92 dark:bg-slate-950/95 text-white p-2.5 flex-col justify-between items-center z-20 shadow-lg">
                   <p className="text-[10px] leading-snug text-slate-100 line-clamp-3 font-medium">
                     {previewMsg}
                   </p>
@@ -340,7 +366,9 @@ export function DashboardCelebrations({
       });
     });
 
-    return list.sort((a, b) => a.displayDate.localeCompare(b.displayDate));
+    return list.sort((a, b) =>
+      a.isToday === b.isToday ? a.displayDate.localeCompare(b.displayDate) : a.isToday ? -1 : 1
+    );
   }, [activeEmployees, bdayPeriod]);
 
   // 2. Work Anniversaries

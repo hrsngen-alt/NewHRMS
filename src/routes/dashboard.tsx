@@ -620,7 +620,7 @@ function Dashboard() {
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       {/* STYLE 2 HERO COMMAND BANNER */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-4 sm:p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
         <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
         <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-violet-500/15 blur-3xl pointer-events-none" />
 
@@ -849,8 +849,17 @@ function Dashboard() {
         {/* TAB 1: OVERVIEW */}
         <TabsContent value="overview" className="space-y-6 mt-0">
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Quick Actions + Pending Approvals (or Sessions) + Announcements & Holidays */}
-            <div className="xl:col-span-6 space-y-6">
+            {/* First Column (Shows first on Mobile PWA & Desktop): Birthdays, Work Anniversaries & New Joinees */}
+            <div className="xl:col-span-6 order-1">
+              <DashboardCelebrations
+                employees={stats?.employees || []}
+                senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
+                myEmployee={myEmployee}
+              />
+            </div>
+
+            {/* Second Column: Quick Actions + Pending Approvals (or Sessions) + Announcements & Holidays */}
+            <div className="xl:col-span-6 order-2 space-y-6">
               <QuickActions isAdmin={isAdmin} />
 
               {isAdmin || role === "manager" ? (
@@ -964,15 +973,6 @@ function Dashboard() {
                   )}
                 </div>
               </div>
-            </div>
-
-            {/* Right Column: Birthdays, Work Anniversaries & New Joinees with Hover Wish */}
-            <div className="xl:col-span-6">
-              <DashboardCelebrations
-                employees={stats?.employees || []}
-                senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
-                myEmployee={myEmployee}
-              />
             </div>
           </div>
         </TabsContent>
