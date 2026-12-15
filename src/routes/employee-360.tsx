@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyEmployee } from "@/hooks/useMyEmployee";
 import {
@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { InitiateExitDialog } from "@/components/InitiateExitDialog";
+import { enumerateLeaveDates } from "@/lib/leave-utils";
 
 type Employee360Search = {
   id?: string;
@@ -218,7 +219,62 @@ function Employee360Page() {
     return d.toLocaleString('default', { month: 'short' });
   };
 
+  const combinedAttendanceLogs = useMemo(() => {
+    const punchedDates = new Set<string>(
+      attendance.map((a: any) => a.date).filter(Boolean)
+    );
+    const leaveRows: any[] = [];
+    const seenLeaveDates = new Set<string>();
+
+    (leaves || [])
+      .filter((l: any) => (l.status || "").toLowerCase() === "approved")
+      .forEach((l: any) => {
+        const dates = enumerateLeaveDates(l.start_date, l.end_date, { excludeSundays: true });
+        dates.forEach((dateStr) => {
+          if (punchedDates.has(dateStr) || seenLeaveDates.has(dateStr)) return;
+          seenLeaveDates.add(dateStr);
+          leaveRows.push({
+            id: `leave-${l.id}-${dateStr}`,
+            date: dateStr,
+            status: "leave",
+            leave_type: l.leave_type,
+            reason: l.reason,
+            isLeaveEntry: true,
+          });
+        });
+      });
+
+    return [...attendance, ...leaveRows].sort((a: any, b: any) => {
+      const dateCmp = String(b.date || "").localeCompare(String(a.date || ""));
+      if (dateCmp !== 0) return dateCmp;
+      return String(b.check_in || "").localeCompare(String(a.check_in || ""));
+    });
+  }, [attendance, leaves]);
+
   const renderAttendanceItem = (a: any) => {
+    if (a.isLeaveEntry) {
+      return (
+        <div key={a.id} className="p-3.5 px-6 flex items-start justify-between gap-4 bg-rose-50/30 dark:bg-rose-950/10 hover:bg-rose-50/60 dark:hover:bg-rose-950/20 transition-colors">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="font-bold text-sm text-foreground">
+                {a.date ? new Date(a.date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "--"}
+              </p>
+              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800">
+                {a.leave_type || "Leave"}
+              </span>
+            </div>
+            <p className="text-xs font-medium text-muted-foreground truncate max-w-md" title={a.reason || ""}>
+              Approved Leave{a.reason ? ` • ${a.reason}` : ""}
+            </p>
+          </div>
+          <Badge className="shrink-0 text-[10px] font-black uppercase bg-rose-100 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300">
+            LEAVE
+          </Badge>
+        </div>
+      );
+    }
+
     const checkInStr = a.check_in
       ? new Date(a.check_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       : "--";
@@ -769,12 +825,12 @@ function Employee360Page() {
                 <div className="grid md:grid-cols-2 gap-6">
                   <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
                     <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4">
-                      <CardTitle className="text-lg font-black flex items-center gap-2"><Clock className="size-5 text-indigo-600" /> Time & Attendance Log (Last {attendance.length})</CardTitle>
+                      <CardTitle className="text-lg font-black flex items-center gap-2"><Clock className="size-5 text-indigo-600" /> Time & Attendance Log (Last {combinedAttendanceLogs.length})</CardTitle>
                     </CardHeader>
                     <CardContent className="p-0 max-h-[420px] overflow-y-auto custom-scrollbar">
-                      {attendance.length > 0 ? (
+                      {combinedAttendanceLogs.length > 0 ? (
                         <div className="divide-y">
-                          {attendance.map((a: any) => renderAttendanceItem(a))}
+                          {combinedAttendanceLogs.map((a: any) => renderAttendanceItem(a))}
                         </div>
                       ) : (
                         <div className="p-8 text-center text-muted-foreground text-sm italic">No attendance records found.</div>

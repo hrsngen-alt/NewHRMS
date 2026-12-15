@@ -364,23 +364,33 @@ function AttendancePage() {
     const isCurrentMonthYear = today.getMonth() + 1 === currentMonth && today.getFullYear() === currentYear;
     
     const totalDaysInMonth = new Date(currentYear, currentMonth, 0).getDate();
-    const maxDay = isCurrentMonthYear ? today.getDate() : totalDaysInMonth;
-    
-    const daysList = [];
-    for (let d = 1; d <= maxDay; d++) {
+    const daysList: { dateStr: string; d: number; isFuture: boolean }[] = [];
+    for (let d = 1; d <= totalDaysInMonth; d++) {
       const dateStr = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      daysList.push(dateStr);
+      const isFuture = isCurrentMonthYear && d > today.getDate();
+      if (!isFuture) {
+        daysList.push({ dateStr, d, isFuture: false });
+      } else {
+        const dObj = new Date(currentYear, currentMonth - 1, d);
+        const isSunday = dObj.getDay() === 0;
+        const isHoliday = dbHolidays.some((h: any) => h.date === dateStr);
+        const hasLeave = dbLeaves.some((l: any) => dateStr >= l.start_date && dateStr <= l.end_date);
+        const hasPunch = !!monthlyMetrics?.dailyGroups[dateStr];
+        if (hasPunch || (!isSunday && !isHoliday && hasLeave)) {
+          daysList.push({ dateStr, d, isFuture: true });
+        }
+      }
     }
     
-    daysList.sort((a, b) => b.localeCompare(a));
+    daysList.sort((a, b) => b.dateStr.localeCompare(a.dateStr));
     
-    return daysList.map((dateStr) => {
+    return daysList.map(({ dateStr, d }) => {
       const sessions = monthlyMetrics?.dailyGroups[dateStr];
       const hasPunch = !!sessions;
       
       const holiday = dbHolidays.find((h: any) => h.date === dateStr) as any;
       
-      const dObj = new Date(dateStr);
+      const dObj = new Date(currentYear, currentMonth - 1, d);
       const dayOfWeek = dObj.getDay();
       const isWeekend = dayOfWeek === 0; // Only Sunday
       

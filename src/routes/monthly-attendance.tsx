@@ -21,6 +21,7 @@ import { cn } from "../lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import * as XLSX from "xlsx";
 import { normalizeDepartment } from "@/lib/departments";
+import { enumerateLeaveDates } from "@/lib/leave-utils";
 
 const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
@@ -233,8 +234,6 @@ function AttendancePage() {
               presentCount++;
               dayWiseData[`Day ${d}`] = "Present";
             }
-          } else if (isFuture) {
-            dayWiseData[`Day ${d}`] = "—";
           } else if (isHoliday) {
             dayWiseData[`Day ${d}`] = "H"; // Holiday
           } else if (isSunday) {
@@ -242,6 +241,8 @@ function AttendancePage() {
           } else if (isLeave) {
             leaveCount++;
             dayWiseData[`Day ${d}`] = "L"; // Leave
+          } else if (isFuture) {
+            dayWiseData[`Day ${d}`] = "—";
           } else {
             absentCount++;
             dayWiseData[`Day ${d}`] = "A"; // Absent
@@ -314,7 +315,7 @@ function AttendancePage() {
         return;
       }
 
-      // 2. Fetch all detailed logs for these employees (paginated to handle >1000 rows)
+      // 2. Fetch all detailed logs + approved leaves + holidays for these employees
       const employeeIds = employees.map(e => e.id);
       const logs: any[] = [];
       const pageSize = 1000;
@@ -337,8 +338,45 @@ function AttendancePage() {
         logPage++;
       }
 
-      // 3. Format rows
-      const reportRows = (logs || []).map((log) => {
+      const approvedLeaves: any[] = [];
+      let lvPage = 0;
+      while (true) {
+        const from = lvPage * pageSize;
+        const to = from + pageSize - 1;
+        const { data, error } = await supabase
+          .from("leaves")
+          .select("*")
+          .in("employee_id", employeeIds)
+          .eq("status", "approved")
+          .lte("start_date", endStr)
+          .gte("end_date", startStr)
+          .range(from, to);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        approvedLeaves.push(...data);
+        if (data.length < pageSize) break;
+        lvPage++;
+      }
+
+      const { data: holidaysData } = await supabase
+        .from("holidays" as any)
+        .select("date")
+        .gte("date", startStr)
+        .lte("date", endStr);
+      const holidaySet = new Set<string>(
+        ((holidaysData as any[]) || []).map((h: any) => String(h.date).slice(0, 10))
+      );
+
+      // Track punched dates per employee so we don't emit duplicate Leave rows on punched days
+      const punchedDatesByEmp: Record<string, Set<string>> = {};
+      (logs || []).forEach((log) => {
+        if (!log.employee_id || !log.date) return;
+        if (!punchedDatesByEmp[log.employee_id]) punchedDatesByEmp[log.employee_id] = new Set();
+        punchedDatesByEmp[log.employee_id].add(log.date);
+      });
+
+      // 3. Format attendance rows
+      const attendanceReportRows = (logs || []).map((log) => {
         const emp = employees.find(e => e.id === log.employee_id);
         const checkInTime = log.check_in ? new Date(log.check_in).toLocaleString() : "—";
         const checkOutTime = log.check_out ? new Date(log.check_out).toLocaleString() : "—";
@@ -372,6 +410,48 @@ function AttendancePage() {
           "Check-Out Address": log.check_out_type === 'Automatic' ? 'System Generated (Auto Checkout)' : (log.check_out_address || "—"),
           "Device Info": deviceStr
         };
+      });
+
+      // Expand approved leave dates into detailed export rows
+      const seenLeaveEmpDate = new Set<string>();
+      const leaveReportRows: any[] = [];
+      for (const lv of approvedLeaves) {
+        const emp = employees.find(e => e.id === lv.employee_id);
+        if (!emp) continue;
+        const dates = enumerateLeaveDates(lv.start_date, lv.end_date, {
+          excludeSundays: true,
+          holidayDates: holidaySet,
+          minDate: startStr,
+          maxDate: endStr,
+        });
+        for (const dateStr of dates) {
+          if (punchedDatesByEmp[emp.id]?.has(dateStr)) continue;
+          const dedupeKey = `${emp.id}_${dateStr}`;
+          if (seenLeaveEmpDate.has(dedupeKey)) continue;
+          seenLeaveEmpDate.add(dedupeKey);
+
+          leaveReportRows.push({
+            "Employee ID": emp.employee_code || "—",
+            "Employee Name": emp.full_name || "—",
+            "Team/Department": emp.department || "—",
+            "Date": dateStr,
+            "Check-In Time": "Approved Leave",
+            "Check-Out Time": lv.leave_type || "Leave",
+            "Hours Worked": "—",
+            "Check-Out Type": "Leave",
+            "Check-In Location (Lat/Lng)": "—",
+            "Check-In Address": lv.reason ? `Leave: ${lv.reason}` : "Approved Leave",
+            "Check-Out Location (Lat/Lng)": "—",
+            "Check-Out Address": "—",
+            "Device Info": "—",
+          });
+        }
+      }
+
+      const reportRows = [...attendanceReportRows, ...leaveReportRows].sort((a, b) => {
+        const cmpDate = String(a.Date).localeCompare(String(b.Date));
+        if (cmpDate !== 0) return cmpDate;
+        return String(a["Employee Name"]).localeCompare(String(b["Employee Name"]));
       });
 
       // 4. Excel export
@@ -585,18 +665,28 @@ function AttendancePage() {
     const isCurrentMonthYear = today.getMonth() + 1 === currentMonth && today.getFullYear() === currentYear;
     
     const totalDaysInMonth = new Date(currentYear, currentMonth, 0).getDate();
-    const maxDay = isCurrentMonthYear ? today.getDate() : totalDaysInMonth;
-    
-    const daysList = [];
-    for (let d = 1; d <= maxDay; d++) {
+    const daysList: { dateStr: string; d: number }[] = [];
+    for (let d = 1; d <= totalDaysInMonth; d++) {
       const dateStr = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      daysList.push(dateStr);
+      const isFuture = isCurrentMonthYear && d > today.getDate();
+      if (!isFuture) {
+        daysList.push({ dateStr, d });
+      } else {
+        const dObj = new Date(currentYear, currentMonth - 1, d);
+        const isSunday = dObj.getDay() === 0;
+        const isHoliday = dbHolidays.some((h: any) => h.date === dateStr);
+        const hasLeave = dbLeaves.some((l: any) => dateStr >= l.start_date && dateStr <= l.end_date);
+        const hasPunch = !!monthlyMetrics?.dailyGroups[dateStr];
+        if (hasPunch || (!isSunday && !isHoliday && hasLeave)) {
+          daysList.push({ dateStr, d });
+        }
+      }
     }
     
     // Sort reverse: latest date first
-    daysList.sort((a, b) => b.localeCompare(a));
+    daysList.sort((a, b) => b.dateStr.localeCompare(a.dateStr));
     
-    return daysList.map((dateStr) => {
+    return daysList.map(({ dateStr, d }) => {
       const sessions = monthlyMetrics?.dailyGroups[dateStr];
       const hasPunch = !!sessions;
       
@@ -604,7 +694,7 @@ function AttendancePage() {
       const holiday = dbHolidays.find((h: any) => h.date === dateStr) as any;
       
       // Check Weekend (Sunday Only)
-      const dObj = new Date(dateStr);
+      const dObj = new Date(currentYear, currentMonth - 1, d);
       const dayOfWeek = dObj.getDay();
       const isWeekend = dayOfWeek === 0; // Sunday only
       

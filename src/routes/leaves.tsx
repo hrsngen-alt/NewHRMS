@@ -18,6 +18,7 @@ import { Plus, Umbrella } from "lucide-react";
 import { MyLeavesTab } from "@/components/leaves/MyLeavesTab";
 import { TeamApprovalsTab } from "@/components/leaves/TeamApprovalsTab";
 import { LeaveConfigTab } from "@/components/leaves/LeaveConfigTab";
+import { calculateLeaveWorkingDays, parseLocalYmd } from "@/lib/leave-utils";
 
 export const Route = createFileRoute("/leaves")({ component: () => <AppShell><LeavesPage /></AppShell> });
 
@@ -32,19 +33,28 @@ function LeavesPage() {
   const [endDate, setEndDate] = useState("");
   const { myEmployee } = useMyEmployee();
 
-  const workingDays = useMemo(() => {
-    if (!startDate || !endDate) return 0;
-    let count = 0;
-    let curDate = new Date(startDate);
-    const end = new Date(endDate);
-    if (end < curDate) return 0;
-    while (curDate <= end) {
-      const dayOfWeek = curDate.getDay();
-      if (dayOfWeek !== 0 && dayOfWeek !== 6) count++;
-      curDate.setDate(curDate.getDate() + 1);
+  const { data: holidays = [] } = useQuery({
+    queryKey: ["holidays-all"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("holidays" as any).select("date");
+      if (error) return [];
+      return (data as any[]) || [];
     }
-    return count;
-  }, [startDate, endDate]);
+  });
+
+  const holidaySet = useMemo(() => {
+    const s = new Set<string>();
+    holidays.forEach((h: any) => {
+      if (h?.date) s.add(String(h.date).slice(0, 10));
+    });
+    return s;
+  }, [holidays]);
+
+  const leaveBreakdown = useMemo(
+    () => calculateLeaveWorkingDays(startDate, endDate, holidaySet),
+    [startDate, endDate, holidaySet]
+  );
+  const workingDays = leaveBreakdown.workingDays;
 
   const { data: allEmployees = [] } = useQuery({
     queryKey: ["all-employees"],
@@ -88,7 +98,27 @@ function LeavesPage() {
 
       const start = String(fd.get("start_date"));
       const end = String(fd.get("end_date"));
-      const days = workingDays > 0 ? workingDays : Math.max(1, Math.round((+new Date(end) - +new Date(start)) / 86_400_000) + 1);
+      if (parseLocalYmd(end) < parseLocalYmd(start)) {
+        toast.error("End date cannot be earlier than start date.");
+        return;
+      }
+
+      // Check for overlapping non-rejected leave to avoid duplicate requests
+      const { data: overlapping } = await supabase
+        .from("leaves")
+        .select("id, start_date, end_date, status")
+        .eq("employee_id", targetEmployeeId)
+        .in("status", ["pending", "approved"])
+        .lte("start_date", end)
+        .gte("end_date", start);
+
+      if (overlapping && overlapping.length > 0) {
+        toast.error(`An overlapping ${overlapping[0].status} leave (${overlapping[0].start_date} to ${overlapping[0].end_date}) already exists.`);
+        return;
+      }
+
+      const breakdown = calculateLeaveWorkingDays(start, end, holidaySet);
+      const days = breakdown.workingDays > 0 ? breakdown.workingDays : Math.max(1, breakdown.calendarDays);
 
       const { error } = await supabase.from("leaves").insert({
         employee_id: targetEmployeeId, 
@@ -111,8 +141,10 @@ function LeavesPage() {
         return;
       }
 
-      toast.success("Leave requested successfully");
+      toast.success(`Leave requested (${days} working day${days !== 1 ? "s" : ""})`);
       setOpen(false);
+      setStartDate("");
+      setEndDate("");
       qc.invalidateQueries({ queryKey: ["my-leaves"] });
       qc.invalidateQueries({ queryKey: ["team-leaves"] });
     } finally {
@@ -145,7 +177,16 @@ function LeavesPage() {
           </div>
 
           {myEmployee && (
-            <Dialog open={open} onOpenChange={setOpen}>
+            <Dialog
+              open={open}
+              onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) {
+                  setStartDate("");
+                  setEndDate("");
+                }
+              }}
+            >
               <DialogTrigger asChild>
                 <Button className="shrink-0 h-10 md:h-11 rounded-xl gap-2 font-bold px-5 md:px-6 bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-200 dark:shadow-indigo-900/50 border border-indigo-500/50 transition-all hover:scale-[1.02] active:scale-[0.98]">
                   <Plus className="size-4" /> Request Leave
@@ -194,10 +235,19 @@ function LeavesPage() {
                     </div>
                   </div>
 
-                  {workingDays > 0 && (
-                    <div className="bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-xl border border-indigo-100 dark:border-indigo-800 flex justify-between items-center text-sm font-bold text-indigo-700 dark:text-indigo-400">
-                      <span>Calculated Working Days:</span>
-                      <span className="text-lg">{workingDays} day{workingDays !== 1 ? 's' : ''}</span>
+                  {leaveBreakdown.calendarDays > 0 && (
+                    <div className="bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-xl border border-indigo-100 dark:border-indigo-800 flex flex-col gap-1 text-sm font-bold text-indigo-700 dark:text-indigo-400">
+                      <div className="flex justify-between items-center">
+                        <span>Calculated Working Days:</span>
+                        <span className="text-lg">
+                          {(workingDays > 0 ? workingDays : leaveBreakdown.calendarDays)} day{(workingDays > 0 ? workingDays : leaveBreakdown.calendarDays) !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      {(leaveBreakdown.excludedSundays > 0 || leaveBreakdown.excludedHolidays > 0) && (
+                        <p className="text-[11px] font-medium text-indigo-600/80 dark:text-indigo-300/80">
+                          {leaveBreakdown.calendarDays} calendar days (excl. {leaveBreakdown.excludedSundays > 0 ? `${leaveBreakdown.excludedSundays} Sunday${leaveBreakdown.excludedSundays > 1 ? "s" : ""}` : ""}{leaveBreakdown.excludedSundays > 0 && leaveBreakdown.excludedHolidays > 0 ? ", " : ""}{leaveBreakdown.excludedHolidays > 0 ? `${leaveBreakdown.excludedHolidays} holiday${leaveBreakdown.excludedHolidays > 1 ? "s" : ""}` : ""}; Saturdays are working days)
+                        </p>
+                      )}
                     </div>
                   )}
 

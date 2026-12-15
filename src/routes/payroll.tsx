@@ -10,10 +10,12 @@ import { Switch } from "@/components/ui/switch";
 import { useState, useMemo } from "react";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
-import { Lock, Play, FileDown, Wallet, AlertTriangle, Clock, Eye, CheckCircle2, X } from "lucide-react";
+import { Lock, Play, FileDown, FileSpreadsheet, Wallet, AlertTriangle, Clock, Eye, CheckCircle2, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { generatePayslipPDF } from "@/lib/payslip";
 import { cn } from "../lib/utils";
+import * as XLSX from "xlsx";
+import { enumerateLeaveDates, parseLocalYmd } from "@/lib/leave-utils";
 
 export const Route = createFileRoute("/payroll")({ component: () => <AppShell><PayrollPage /></AppShell> });
 
@@ -141,7 +143,17 @@ function PayrollPage() {
   const { data: latestSlips = [] } = useQuery({
     queryKey: ["latest-payslips", month, year],
     queryFn: async () => {
-      const { data } = await supabase.from("payslips").select("*, employees(department)").gte("created_at", `${year}-${String(month).padStart(2, '0')}-01`);
+      const { data: run } = await supabase
+        .from("payroll_runs")
+        .select("id")
+        .eq("period_month", month)
+        .eq("period_year", year)
+        .maybeSingle();
+      if (!run?.id) return [];
+      const { data } = await supabase
+        .from("payslips")
+        .select("*, employees(department)")
+        .eq("payroll_run_id", run.id);
       return data ?? [];
     },
   });
@@ -160,7 +172,7 @@ function PayrollPage() {
   }, [latestSlips]);
 
   const buildPreviewData = async (): Promise<PayrollPreviewRow[] | null> => {
-    let q = supabase.from("employees").select("*").eq("status", "active").order("full_name");
+    let q = supabase.from("employees").select("*").ilike("status", "active").order("full_name");
     if (selDept !== "all") q = q.eq("department", selDept);
 
     const { data: employees, error: empErr } = await q;
@@ -206,17 +218,54 @@ function PayrollPage() {
       }
     });
 
-    // Approved leaves overlapping this month
-    const { data: leaves } = await supabase
-      .from("leaves")
-      .select("employee_id, days, start_date, end_date")
-      .eq("status", "approved")
-      .lte("start_date", monthEnd)
-      .gte("end_date", monthStart);
+    // Fetch holidays and leave types in this month
+    const [{ data: holidaysData }, { data: leaveTypesData }, { data: leaves }] = await Promise.all([
+      supabase.from("holidays" as any).select("date").gte("date", monthStart).lte("date", monthEnd),
+      supabase.from("leave_types" as any).select("code, is_paid"),
+      supabase
+        .from("leaves")
+        .select("employee_id, days, start_date, end_date, leave_type, status")
+        .ilike("status", "approved")
+        .lte("start_date", monthEnd)
+        .gte("end_date", monthStart),
+    ]);
 
-    const leaveMap: Record<string, number> = {};
-    (leaves ?? []).forEach((l) => {
-      leaveMap[l.employee_id] = (leaveMap[l.employee_id] ?? 0) + Number(l.days || 0);
+    const holidaySet = new Set<string>(
+      ((holidaysData as any[]) || []).map((h: any) => String(h.date).slice(0, 10))
+    );
+    const nonSundayHolidayDates = Array.from(holidaySet).filter((d) => parseLocalYmd(d).getDay() !== 0);
+
+    const leaveTypePaidMap: Record<string, boolean> = { LWP: false };
+    ((leaveTypesData as any[]) || []).forEach((lt: any) => {
+      if (lt?.code) leaveTypePaidMap[String(lt.code).trim().toUpperCase()] = lt.is_paid !== false;
+    });
+
+    const paidLeaveDatesByEmp: Record<string, Set<string>> = {};
+    const unpaidLeaveDatesByEmp: Record<string, Set<string>> = {};
+    (leaves ?? []).forEach((l: any) => {
+      if (!l.employee_id || !l.start_date || !l.end_date) return;
+      const code = String(l.leave_type || "").trim().toUpperCase();
+      const isPaid = leaveTypePaidMap[code] !== false;
+      const dates = enumerateLeaveDates(l.start_date, l.end_date, {
+        excludeSundays: true,
+        holidayDates: holidaySet,
+        minDate: monthStart,
+        maxDate: monthEnd,
+      });
+
+      dates.forEach((dStr) => {
+        // Don't double-count a date where the employee also punched in
+        if (presentDatesByEmp[l.employee_id]?.has(dStr)) return;
+        if (isPaid) {
+          if (!paidLeaveDatesByEmp[l.employee_id]) paidLeaveDatesByEmp[l.employee_id] = new Set();
+          paidLeaveDatesByEmp[l.employee_id].add(dStr);
+          unpaidLeaveDatesByEmp[l.employee_id]?.delete(dStr);
+        } else {
+          if (paidLeaveDatesByEmp[l.employee_id]?.has(dStr)) return;
+          if (!unpaidLeaveDatesByEmp[l.employee_id]) unpaidLeaveDatesByEmp[l.employee_id] = new Set();
+          unpaidLeaveDatesByEmp[l.employee_id].add(dStr);
+        }
+      });
     });
 
     // Approved expense claims created in this month
@@ -237,14 +286,18 @@ function PayrollPage() {
     }
 
     return employees.map((emp: any) => {
-      const presentDays = presentDatesByEmp[emp.id]?.size ?? 0;
-      const leaveDays = Math.min(daysInMonth, leaveMap[emp.id] ?? 0);
+      const presentSet = presentDatesByEmp[emp.id];
+      const presentDays = presentSet?.size ?? 0;
+      const paidLeaveDays = paidLeaveDatesByEmp[emp.id]?.size ?? 0;
+      const unpaidLeaveDays = unpaidLeaveDatesByEmp[emp.id]?.size ?? 0;
+      const leaveDays = Math.min(daysInMonth, paidLeaveDays + unpaidLeaveDays);
+      const holidayCredit = nonSundayHolidayDates.filter((d) => !presentSet?.has(d)).length;
       const lopDays = linkAttendanceLop
-        ? Math.max(0, daysInMonth - presentDays - leaveDays - sundays)
-        : 0;
+        ? Math.max(0, daysInMonth - presentDays - paidLeaveDays - sundays - holidayCredit)
+        : unpaidLeaveDays;
       const paidDays = linkAttendanceLop
         ? Math.max(0, daysInMonth - lopDays)
-        : Math.max(0, daysInMonth - leaveDays);
+        : Math.max(0, daysInMonth - unpaidLeaveDays);
 
       return {
         employee: emp,
@@ -393,6 +446,69 @@ function PayrollPage() {
     toast.success(`Generated ${data?.length ?? 0} slips`);
   };
 
+  const exportPreviewExcel = () => {
+    if (!previewRows || previewRows.length === 0) return;
+    const rows = previewRows.map((r) => {
+      const c = computeRowSalary(r);
+      return {
+        "Employee Code": r.employee.employee_code || "—",
+        "Employee Name": r.employee.full_name || "—",
+        "Department": r.employee.department || "—",
+        "Working Days": r.workingDays,
+        "Present Days": r.presentDays,
+        "Leave Days": r.leaveDays,
+        "LOP Days": r.lopDays,
+        "Paid Days": c.paidDays,
+        "Basic (₹)": c.basic,
+        "HRA (₹)": c.hra,
+        "Conveyance (₹)": c.conveyance,
+        "Medical (₹)": c.medical,
+        "Special Allowance / Reimburse (₹)": c.specialAllowance,
+        "Bonus (₹)": c.bonus,
+        "Gross (₹)": c.gross,
+        "PF (₹)": c.pf,
+        "ESIC (₹)": c.esic,
+        "PT (₹)": c.pt,
+        "TDS (₹)": c.tds,
+        "Other Deductions (₹)": c.leaveDeduction,
+        "Total Deductions (₹)": c.totalDed,
+        "Net Pay (₹)": c.netPay,
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Payroll Sheet");
+    XLSX.writeFile(wb, `Payroll_${months[month - 1]}_${year}.xlsx`);
+    toast.success("Payroll Excel downloaded!");
+  };
+
+  const exportRunExcel = async (run: any) => {
+    const { data } = await supabase
+      .from("payslips")
+      .select("*, employees(employee_code, full_name, department)")
+      .eq("payroll_run_id", run.id);
+    if (!data || data.length === 0) {
+      toast.error("No payslips found for this payroll run.");
+      return;
+    }
+    const rows = (data as any[]).map((p: any) => ({
+      "Employee Code": p.employees?.employee_code || "—",
+      "Employee Name": p.employees?.full_name || "—",
+      "Department": p.employees?.department || "—",
+      "Working Days": p.working_days ?? 0,
+      "Paid Days": p.paid_days ?? 0,
+      "LOP / Unpaid Days": Math.max(0, (p.working_days ?? 0) - (p.paid_days ?? 0)),
+      "Gross (₹)": p.gross ?? 0,
+      "Total Deductions (₹)": p.total_deductions ?? 0,
+      "Net Pay (₹)": p.net_pay ?? 0,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Payroll");
+    XLSX.writeFile(wb, `Payroll_${months[(run.period_month || 1) - 1]}_${run.period_year}.xlsx`);
+    toast.success("Payroll Excel downloaded!");
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -483,6 +599,14 @@ function PayrollPage() {
                 placeholder="Search employee..."
                 className="h-9 w-48 text-xs"
               />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportPreviewExcel}
+                className="gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-bold"
+              >
+                <FileSpreadsheet className="size-4" /> Export Excel
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -652,6 +776,9 @@ function PayrollPage() {
                 <TableCell className="text-right font-mono font-bold">₹{Number(r.total_net).toLocaleString("en-IN")}</TableCell>
                 <TableCell className="text-right pr-6">
                   <div className="flex items-center justify-end gap-2">
+                    <Button size="sm" variant="outline" onClick={() => exportRunExcel(r)} className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+                      <FileSpreadsheet className="size-3.5" /> Export Excel
+                    </Button>
                     <Button size="sm" variant="outline" onClick={() => downloadAll(r.id)} className="gap-2 border-primary/20 text-primary hover:bg-primary/5">
                       <FileDown className="size-3.5" /> Download Slips
                     </Button>

@@ -94,6 +94,11 @@ export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { rol
     setRejectionDialog({ open: false, leaveId: null });
     setRejectionReason("");
     qc.invalidateQueries({ queryKey: ["team-leaves"] });
+    qc.invalidateQueries({ queryKey: ["my-leaves"] });
+    qc.invalidateQueries({ queryKey: ["leaves-all"] });
+    qc.invalidateQueries({ queryKey: ["employee-360-leaves"] });
+    qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    qc.invalidateQueries({ queryKey: ["live-team-roll-call"] });
   };
 
   if (isLoading) return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading requests...</div>;
