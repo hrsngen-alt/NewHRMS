@@ -4,7 +4,7 @@ import { PartyPopper, Calendar, UserPlus, Sparkles, Check, ThumbsUp, MessageSqua
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -613,15 +613,21 @@ export function DashboardCelebrations({
       />
 
       {/* Keka-style Right-Side Wishes Drawer */}
-      <Sheet open={!!wishTarget} onOpenChange={(open) => !open && setWishTarget(null)}>
+      <Sheet open={!!wishTarget} onOpenChange={(open) => { if (!open) setWishTarget(null); }}>
         <SheetContent
           side="right"
           className="w-full sm:max-w-[540px] p-0 flex flex-col overflow-hidden bg-white dark:bg-slate-950"
         >
+          <SheetTitle className="sr-only">
+            {wishTarget ? `Wishes for ${wishTarget.employee?.full_name}` : "Celebration Wishes"}
+          </SheetTitle>
+          <SheetDescription className="sr-only">
+            Send and view celebration wishes
+          </SheetDescription>
           {wishTarget && (
             <>
               {/* Confetti Header Banner */}
-              <div className="relative pt-8 pb-6 px-6 text-center bg-gradient-to-b from-indigo-50/70 via-white to-white dark:from-indigo-950/30 dark:via-slate-950 dark:to-slate-950 border-b overflow-hidden shrink-0">
+              <div className="relative z-0 pt-8 pb-6 px-6 text-center bg-gradient-to-b from-indigo-50/70 via-white to-white dark:from-indigo-950/30 dark:via-slate-950 dark:to-slate-950 border-b overflow-hidden shrink-0">
                 {/* Decorative confetti accents */}
                 <svg
                   className="pointer-events-none absolute inset-0 w-full h-full opacity-75"
