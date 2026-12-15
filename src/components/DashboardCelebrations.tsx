@@ -93,6 +93,8 @@ interface CelebrationSectionProps {
   onPeriodChange: (v: CelebrationPeriod) => void;
   wishedMap: Record<string, string>;
   onOpenWish: (item: CelebrationItem) => void;
+  onWishAll?: (items: CelebrationItem[]) => void;
+  isSendingAll?: boolean;
   emptyText: string;
 }
 
@@ -105,8 +107,12 @@ function CelebrationSection({
   onPeriodChange,
   wishedMap,
   onOpenWish,
+  onWishAll,
+  isSendingAll,
   emptyText,
 }: CelebrationSectionProps) {
+  const unwishedItems = items.filter((i) => !wishedMap[`${i.kind}-${i.employee.id}`]);
+
   return (
     <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-sm space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -119,7 +125,21 @@ function CelebrationSection({
             </span>
           )}
         </div>
-        <PeriodTabs value={period} onChange={onPeriodChange} />
+        <div className="flex items-center gap-2">
+          {items.length >= 2 && unwishedItems.length > 0 && onWishAll && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={isSendingAll}
+              onClick={() => onWishAll(unwishedItems)}
+              className="h-7 px-2.5 text-[11px] font-bold gap-1 rounded-lg border-indigo-200 text-indigo-600 hover:bg-indigo-50"
+            >
+              <Sparkles className="size-3" /> Wish All ({unwishedItems.length})
+            </Button>
+          )}
+          <PeriodTabs value={period} onChange={onPeriodChange} />
+        </div>
       </div>
 
       {items.length === 0 ? (
@@ -392,6 +412,48 @@ export function DashboardCelebrations({
     }
   };
 
+  const handleWishAll = async (itemsToWish: CelebrationItem[]) => {
+    if (itemsToWish.length === 0) return;
+    setIsSendingWish(true);
+    try {
+      const titleMap: Record<CelebrationKind, string> = {
+        birthday: "Happy Birthday! 🎂",
+        anniversary: "Happy Work Anniversary! 🎉",
+        joinee: "Welcome to the Team! 👋",
+      };
+      const notificationsPayload = itemsToWish
+        .filter((i) => !!i.employee?.user_id)
+        .map((i) => ({
+          user_id: i.employee.user_id,
+          title: `${
+            i.kind === "anniversary"
+              ? `Happy ${i.years || 1}-Year Work Anniversary! 🎉`
+              : titleMap[i.kind]
+          } (from ${senderName})`,
+          message: i.defaultWish,
+          type: "celebration",
+          is_read: false,
+          link: "/dashboard",
+        }));
+
+      if (notificationsPayload.length > 0) {
+        const { error } = await (supabase.from("notifications" as any) as any).insert(notificationsPayload);
+        if (error) console.error("Bulk wish notification warning:", error);
+      }
+
+      setWishedMap((prev) => {
+        const next = { ...prev };
+        itemsToWish.forEach((i) => {
+          next[`${i.kind}-${i.employee.id}`] = i.defaultWish;
+        });
+        return next;
+      });
+      toast.success(`Wishes sent to ${itemsToWish.length} colleague${itemsToWish.length > 1 ? "s" : ""}! ✨`);
+    } finally {
+      setIsSendingWish(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <CelebrationSection
@@ -403,6 +465,8 @@ export function DashboardCelebrations({
         onPeriodChange={setBdayPeriod}
         wishedMap={wishedMap}
         onOpenWish={openWishDialog}
+        onWishAll={handleWishAll}
+        isSendingAll={isSendingWish}
         emptyText={`No employee birthdays ${bdayPeriod === "today" ? "today" : bdayPeriod === "tomorrow" ? "tomorrow" : "this week"}.`}
       />
 
@@ -415,6 +479,8 @@ export function DashboardCelebrations({
         onPeriodChange={setAnnivPeriod}
         wishedMap={wishedMap}
         onOpenWish={openWishDialog}
+        onWishAll={handleWishAll}
+        isSendingAll={isSendingWish}
         emptyText={`No work anniversaries ${annivPeriod === "today" ? "today" : annivPeriod === "tomorrow" ? "tomorrow" : "this week"}.`}
       />
 
@@ -427,6 +493,8 @@ export function DashboardCelebrations({
         onPeriodChange={setJoineePeriod}
         wishedMap={wishedMap}
         onOpenWish={openWishDialog}
+        onWishAll={handleWishAll}
+        isSendingAll={isSendingWish}
         emptyText={`No new joinees ${joineePeriod === "today" ? "today" : joineePeriod === "tomorrow" ? "tomorrow" : "this week"}.`}
       />
 

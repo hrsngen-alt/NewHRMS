@@ -4,11 +4,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyEmployee } from "@/hooks/useMyEmployee";
-import { Users, Clock, CalendarDays, Wallet, Play, Square, ArrowRight, Activity, TrendingUp, TrendingDown, MapPin, Award, Loader2, Plane, ShieldCheck, FileText, Download, LogOut, UserX, Scan, PartyPopper, Zap } from "lucide-react";
+import { Users, Clock, CalendarDays, Wallet, Play, Square, ArrowRight, Activity, TrendingUp, TrendingDown, MapPin, Award, Loader2, Plane, ShieldCheck, FileText, Download, LogOut, UserX, Scan, Zap, Megaphone, CheckSquare, Receipt, UserCog } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, AreaChart, Area, CartesianGrid, Cell } from "recharts";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, Suspense, lazy, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Html5QrcodeScanner } from "html5-qrcode";
 import { toast } from "sonner";
 import { cn, fetchAddress, getDeviceInfo, calculateDistance } from "../lib/utils";
@@ -18,52 +19,25 @@ import 'leaflet/dist/leaflet.css';
 import { normalizeDepartment } from "@/lib/departments";
 import { TeamRollCallCard } from "@/components/TeamRollCallCard";
 import { DashboardCelebrations } from "@/components/DashboardCelebrations";
+import { formatLocalYmd } from "@/lib/leave-utils";
 
 export const Route = createFileRoute("/dashboard")({ component: () => <AppShell><Dashboard /></AppShell> });
 
-function BirthdayWishesCard({ birthdays, myEmployeeId }: { birthdays: any[], myEmployeeId?: string }) {
-  if (!birthdays || birthdays.length === 0) return null;
-  const isMyBirthday = birthdays.some((b: any) => b.id === myEmployeeId);
-  return (
-    <div className="rounded-3xl border bg-gradient-to-r from-pink-500 via-rose-500 to-orange-500 p-8 shadow-card flex flex-col md:flex-row items-center gap-6 relative overflow-hidden group">
-      <div className="absolute top-0 right-0 size-64 bg-white/20 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
-      <div className="size-16 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm shrink-0 border border-white/30">
-        <PartyPopper className="size-8 text-white animate-bounce" />
-      </div>
-      <div className="flex-1 text-white z-10">
-        <h2 className="text-3xl font-black tracking-tight mb-1">Happy Birthday! 🎉</h2>
-        {isMyBirthday ? (
-          <p className="text-white/90 font-medium mb-5 text-sm md:text-base max-w-xl leading-relaxed">
-            Wishing you a fantastic day filled with joy, laughter, and lots of cake! 🎂✨ Thank you for being such an amazing part of our team.
-          </p>
-        ) : (
-          <p className="text-white/90 font-medium mb-5 text-sm md:text-base max-w-xl leading-relaxed">
-            Join us in wishing a very Happy Birthday to our amazing team member{birthdays.length > 1 ? 's' : ''}! 🎂✨
-          </p>
-        )}
-        <div className="flex flex-wrap gap-4">
-          {birthdays.map(b => (
-            <div key={b.id} className="flex items-center gap-3 bg-white/10 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-white/20 shadow-lg transition-transform hover:scale-105">
-              {b.photo_url ? (
-                <img src={b.photo_url} alt={b.full_name} className="size-12 rounded-full object-cover border-2 border-white/50" />
-              ) : (
-                <div className="size-12 rounded-full bg-white/20 flex items-center justify-center font-black text-lg border-2 border-white/50">
-                  {b.full_name?.charAt(0)}
-                </div>
-              )}
-              <div>
-                <p className="font-bold text-base">{b.full_name}</p>
-                <p className="text-[10px] text-white/80 font-black uppercase tracking-widest">{b.department || 'Team Member'}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+function QuickActions({ isAdmin }: { isAdmin: boolean }) {
+  const shortcuts = isAdmin
+    ? [
+        { to: "/payroll" as const, label: "Run Payroll", icon: Wallet, bg: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40", iconBg: "bg-white dark:bg-indigo-900" },
+        { to: "/monthly-attendance" as const, label: "Team Attendance", icon: Clock, bg: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40", iconBg: "bg-white dark:bg-emerald-900" },
+        { to: "/employees" as const, label: "Employees", icon: Users, bg: "bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/40", iconBg: "bg-white dark:bg-sky-900" },
+        { to: "/employee-360" as const, label: "Employee 360", icon: UserCog, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
+      ]
+    : [
+        { to: "/leaves" as const, label: "Request Leave", icon: CalendarDays, bg: "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40", iconBg: "bg-white dark:bg-rose-900" },
+        { to: "/payslips" as const, label: "My Payslips", icon: FileText, bg: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40", iconBg: "bg-white dark:bg-indigo-900" },
+        { to: "/expenses" as const, label: "Expense Claim", icon: Receipt, bg: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40", iconBg: "bg-white dark:bg-emerald-900" },
+        { to: "/profile" as const, label: "Digital ID", icon: Award, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
+      ];
 
-function QuickActions() {
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border shadow-sm h-full flex flex-col justify-between">
       <div className="flex items-center gap-2 mb-3">
@@ -71,30 +45,17 @@ function QuickActions() {
         <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Quick Actions</h3>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 flex-1">
-        <Link to="/attendance" className="flex items-center gap-3 p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors">
-          <div className="size-9 bg-white dark:bg-indigo-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
-            <Clock className="size-4" />
-          </div>
-          <span className="font-bold text-xs">Attendance</span>
-        </Link>
-        <Link to="/leaves" className="flex items-center gap-3 p-3 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors">
-          <div className="size-9 bg-white dark:bg-rose-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
-            <CalendarDays className="size-4" />
-          </div>
-          <span className="font-bold text-xs">Request Leave</span>
-        </Link>
-        <Link to="/doctor-visits" className="flex items-center gap-3 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors">
-          <div className="size-9 bg-white dark:bg-emerald-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
-            <Activity className="size-4" />
-          </div>
-          <span className="font-bold text-xs">Doctor Visits</span>
-        </Link>
-        <Link to="/profile" className="flex items-center gap-3 p-3 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors">
-          <div className="size-9 bg-white dark:bg-amber-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
-            <Award className="size-4" />
-          </div>
-          <span className="font-bold text-xs">Digital ID</span>
-        </Link>
+        {shortcuts.map((s) => {
+          const Icon = s.icon;
+          return (
+            <Link key={s.to} to={s.to} className={cn("flex items-center gap-3 p-3 rounded-2xl transition-colors", s.bg)}>
+              <div className={cn("size-9 shadow-sm rounded-xl flex items-center justify-center shrink-0", s.iconBg)}>
+                <Icon className="size-4" />
+              </div>
+              <span className="font-bold text-xs">{s.label}</span>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );
@@ -281,6 +242,7 @@ function Dashboard() {
   const [isSelfieModalOpen, setIsSelfieModalOpen] = useState(false);
   const [selfieSrc, setSelfieSrc] = useState<string | null>(null);
   const [isPunchingWithSelfie, setIsPunchingWithSelfie] = useState(false);
+  const [workspaceTab, setWorkspaceTab] = useState<"overview" | "rollcall" | "celebrations" | "analytics">("overview");
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const webcamRef = useRef<Webcam>(null);
 
@@ -362,15 +324,31 @@ function Dashboard() {
   const isMarketing = myEmployee?.department?.toLowerCase() === "marketing";
 
   const { data: stats } = useQuery({
-    queryKey: ["dashboard-stats", user?.id],
+    queryKey: ["dashboard-stats", user?.id, today],
     staleTime: 1000 * 30,
     queryFn: async () => {
-      const [emp, att, lv, pay, onLeaveRes] = await Promise.all([
+      const weekDates: { ymd: string; day: string }[] = [];
+      const base = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+        weekDates.push({
+          ymd: formatLocalYmd(d),
+          day: d.toLocaleDateString("en-US", { weekday: "short" }),
+        });
+      }
+      const weekStartStr = weekDates[0].ymd;
+
+      const [emp, attWeekRes, lv, pay, onLeaveRes, manAttRes, expRes, resigRes, holRes, annRes] = await Promise.all([
         supabase.from("employees").select("*"),
-        supabase.from("attendance").select("*").eq("date", today),
-        supabase.from("leaves").select("*").eq("status", "pending"),
+        supabase.from("attendance").select("employee_id, date, status").gte("date", weekStartStr).lte("date", today),
+        supabase.from("leaves").select("id").eq("status", "pending"),
         supabase.from("payslips").select("net_pay"),
-        supabase.from("leaves").select("employee_id").eq("status", "approved").lte("start_date", today).gte("end_date", today)
+        supabase.from("leaves").select("employee_id").eq("status", "approved").lte("start_date", today).gte("end_date", today),
+        supabase.from("manual_attendance_requests" as any).select("id").ilike("status", "pending"),
+        supabase.from("expense_claims" as any).select("id").ilike("status", "pending"),
+        supabase.from("resignations" as any).select("id").eq("status", "pending"),
+        supabase.from("holidays" as any).select("*").gte("date", today).order("date", { ascending: true }).limit(4),
+        supabase.from("announcements" as any).select("id, title, content, category, priority, created_at").order("created_at", { ascending: false }).limit(3),
       ]);
       // Locations table is optional — don't block on it
       const { data: locData } = await supabase.from("company_locations" as any).select("*");
@@ -381,7 +359,9 @@ function Dashboard() {
       const resignedCount = allEmps.filter(e => e.status?.toLowerCase() === 'resigned').length;
       const terminatedCount = allEmps.filter(e => e.status?.toLowerCase() === 'terminated').length;
 
-      const presentTodayIds = new Set((att.data ?? []).map((a) => a.employee_id));
+      const weekRows = (attWeekRes.data ?? []) as any[];
+      const todayAttRows = weekRows.filter((a) => a.date === today);
+      const presentTodayIds = new Set(todayAttRows.map((a) => a.employee_id));
       const onLeaveTodayCount = new Set(
         (onLeaveRes.data || [])
           .filter((l: any) => !presentTodayIds.has(l.employee_id))
@@ -393,15 +373,26 @@ function Dashboard() {
       const deptData = Object.entries(deptMap).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 
       const totalNet = (pay.data ?? []).reduce((s, p) => s + Number(p.net_pay), 0);
-      const uniquePresent = new Set((att.data ?? []).filter(a => a.status === "present").map(a => a.employee_id)).size;
+      const uniquePresent = new Set(todayAttRows.filter(a => a.status === "present").map(a => a.employee_id)).size;
 
-      const attTrend = Array.from({ length: 7 }).map((_, i) => ({
-        day: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i],
-        value: 85 + Math.floor(Math.random() * 15)
-      }));
+      const denom = Math.max(1, activeCount);
+      const attTrend = weekDates.map(({ ymd, day }) => {
+        const presentOnDay = new Set(
+          weekRows.filter((r) => r.date === ymd && (r.status || "").toLowerCase() === "present").map((r) => r.employee_id)
+        ).size;
+        return {
+          day,
+          value: Math.min(100, Math.round((presentOnDay / denom) * 100)),
+        };
+      });
 
       const { data: myHoursData } = !isAdmin ? await supabase.from("attendance").select("hours_worked").eq("employee_id", myEmployee?.id) : { data: [] };
       const personalHours = (myHoursData ?? []).reduce((s, r) => s + Number(r.hours_worked || 0), 0).toFixed(1);
+
+      const pendingLeaves = lv.data?.length ?? 0;
+      const pendingManualAtt = (manAttRes.data as any[])?.length ?? 0;
+      const pendingExpenses = (expRes.data as any[])?.length ?? 0;
+      const pendingResignations = (resigRes.data as any[])?.length ?? 0;
 
       return {
         totalEmployees: allEmps.length,
@@ -410,7 +401,12 @@ function Dashboard() {
         terminatedCount,
         onLeaveTodayCount,
         presentToday: uniquePresent,
-        pendingLeaves: lv.data?.length ?? 0,
+        pendingLeaves,
+        pendingManualAtt,
+        pendingExpenses,
+        pendingResignations,
+        upcomingHolidays: (holRes.data as any[]) || [],
+        announcements: (annRes.data as any[]) || [],
         totalPayroll: totalNet,
         personalHours,
         deptData,
@@ -618,180 +614,370 @@ function Dashboard() {
   const chartColors = ["#6366f1", "#8b5cf6", "#ec4899", "#f43f5e", "#f59e0b", "#10b981"];
 
 
+  const pendingTotalCount =
+    (stats?.pendingLeaves ?? 0) + (stats?.pendingManualAtt ?? 0) + (stats?.pendingExpenses ?? 0);
+
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-display text-4xl font-black tracking-tight text-foreground">
-            {getGreeting()}, <span className="text-primary">{isAdmin ? "Admin" : myEmployee?.full_name?.split(' ')[0] || 'User'}</span>
-          </h1>
-          <p className="text-muted-foreground font-medium">SN Gene HR Dashboard Overview • {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
-        </div>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* STYLE 2 HERO COMMAND BANNER */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-violet-500/15 blur-3xl pointer-events-none" />
 
-        {/* PWA Install Button with blink effect */}
-        {!isStandalone && (
-          <Button
-            onClick={handleInstallPWA}
-            className="animate-blink-glow bg-primary hover:bg-indigo-600 text-white font-black px-6 h-12 rounded-2xl shadow-lg border-2 border-primary/20 shrink-0 self-start md:self-auto gap-2 text-sm transition-all"
-          >
-            <Download className="size-4 animate-bounce" /> Install App
-          </Button>
-        )}
-      </div>
-
-      {/* Row 1: Attendance Check-In & Scan QR + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        {myEmployee && (
-          <div className={cn(
-            "lg:col-span-7 rounded-3xl border p-6 transition-all relative overflow-hidden group shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-5",
-            isCheckedIn
-              ? "bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/20"
-              : "bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent border-indigo-500/20"
-          )}>
-            <div className={cn(
-              "absolute -right-16 -bottom-16 size-48 rounded-full opacity-20 blur-3xl pointer-events-none transition-transform group-hover:scale-110",
-              isCheckedIn ? "bg-emerald-500" : "bg-indigo-500"
-            )} />
-
-            <div className="flex items-start gap-4 z-10">
-              <div className={cn(
-                "inline-flex size-12 items-center justify-center rounded-2xl shrink-0 shadow-sm",
-                isCheckedIn
-                  ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                  : "bg-indigo-500/20 text-indigo-600 dark:text-indigo-400"
-              )}>
-                {isCheckedIn ? (
-                  <Clock className="size-6 animate-pulse text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Play className="size-6 text-indigo-600 dark:text-indigo-400" />
-                )}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* Left: Greeting + Live Timer + Check In & Scan QR */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h1 className="font-display text-2xl md:text-3xl font-black tracking-tight text-white">
+                  {getGreeting()}, {isAdmin ? "Admin" : myEmployee?.full_name?.split(" ")[0] || "User"}
+                </h1>
+                <p className="text-xs md:text-sm text-indigo-200/80 font-medium mt-0.5">
+                  {new Date().toLocaleDateString("en-US", {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </p>
               </div>
-              <div className="space-y-1">
+              {!isStandalone && (
+                <Button
+                  size="sm"
+                  onClick={handleInstallPWA}
+                  className="bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl gap-1.5 text-xs font-bold shrink-0"
+                >
+                  <Download className="size-3.5" /> Install
+                </Button>
+              )}
+            </div>
+
+            {myEmployee && (
+              <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
-                    isCheckedIn
-                      ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                  )}>
-                    <span className={cn("size-1.5 rounded-full", isCheckedIn ? "bg-emerald-500 animate-ping" : "bg-slate-400")} />
-                    {isCheckedIn ? "Checked In" : "Offline / Checked Out"}
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border",
+                      isCheckedIn
+                        ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-200"
+                        : "bg-white/10 border-white/15 text-slate-200"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "size-2 rounded-full",
+                        isCheckedIn ? "bg-emerald-400 animate-pulse" : "bg-slate-400"
+                      )}
+                    />
+                    {isCheckedIn ? `${elapsed} • Active Session` : "Offline / Ready to Check In"}
                   </span>
                   {isMarketing && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 text-[10px] font-black uppercase tracking-wider">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-200 text-[11px] font-bold">
                       <Plane className="size-3" /> Field Mode
                     </span>
                   )}
                 </div>
-                <h2 className="font-display text-xl font-black tracking-tight text-foreground">
-                  {isCheckedIn ? "Active Work Session" : "Ready to start your shift?"}
-                </h2>
-                <p className="text-xs text-muted-foreground font-medium max-w-md">
-                  {isCheckedIn
-                    ? `Checked in at ${latestSession?.check_in ? new Date(latestSession.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}`
-                    : "Register attendance or scan Office QR to log hours."}
-                </p>
-              </div>
-            </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 z-10 shrink-0">
-              {isCheckedIn && (
-                <div className="flex flex-col items-center justify-center px-3.5 py-2 bg-card/70 backdrop-blur-md rounded-xl border text-center">
-                  <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest leading-none">Timer</span>
-                  <span className="text-xl font-black font-display text-primary tracking-tight tabular-nums mt-1 leading-none">
-                    {elapsed}
-                  </span>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {isCheckedIn ? (
+                    <Button
+                      onClick={() => punch("out")}
+                      variant="destructive"
+                      disabled={isPunching}
+                      className="h-11 px-5 rounded-xl gap-2 text-sm font-black shadow-lg"
+                    >
+                      {isPunching ? (
+                        <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                      ) : (
+                        <Square className="size-4 fill-current" />
+                      )}
+                      {isPunching ? "Checking out..." : "End Session"}
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={() => punch("in")}
+                      disabled={isPunching}
+                      className="h-11 px-5 rounded-xl gap-2 text-sm font-black bg-white text-slate-900 hover:bg-slate-100 shadow-lg"
+                    >
+                      {isPunching ? (
+                        <div className="size-4 rounded-full border-2 border-slate-400 border-t-slate-900 animate-spin" />
+                      ) : (
+                        <Play className="size-4 fill-current" />
+                      )}
+                      {isPunching ? "Checking in..." : "Check In"}
+                    </Button>
+                  )}
+
+                  <Button
+                    onClick={() => setIsScannerOpen(true)}
+                    variant="outline"
+                    className="h-11 px-4 rounded-xl gap-2 text-sm font-black border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                  >
+                    <Scan className="size-4" /> Scan QR
+                  </Button>
                 </div>
-              )}
-
-              {isCheckedIn ? (
-                <Button
-                  onClick={() => punch("out")}
-                  variant="destructive"
-                  disabled={isPunching}
-                  className="h-12 px-5 rounded-xl gap-2 text-sm font-black shadow-md"
-                >
-                  {isPunching ? <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Square className="size-4 fill-current" />}
-                  {isPunching ? "Checking out..." : "End Session"}
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => punch("in")}
-                  disabled={isPunching}
-                  className="h-12 px-5 rounded-xl gap-2 text-sm font-black shadow-md"
-                >
-                  {isPunching ? <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Play className="size-4 fill-current" />}
-                  {isPunching ? "Checking in..." : "Check In"}
-                </Button>
-              )}
-              <Button
-                onClick={() => setIsScannerOpen(true)}
-                variant="outline"
-                className="h-12 px-4 rounded-xl gap-2 text-sm font-black border-2 bg-white/70 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-800"
-              >
-                <Scan className="size-4" /> Scan QR
-              </Button>
-            </div>
+              </>
+            )}
           </div>
-        )}
 
-        <div className={myEmployee ? "lg:col-span-5" : "lg:col-span-12"}>
-          <QuickActions />
+          {/* Right: 4 Integrated Hero KPI Cards */}
+          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {isAdmin ? (
+              <>
+                <Link
+                  to="/employees"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Active Staff</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.activeCount ?? 0}</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">{stats?.totalEmployees ?? 0} total workforce</p>
+                </Link>
+                <Link
+                  to="/monthly-attendance"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Present Today</p>
+                  <p className="text-2xl font-black text-white mt-2">
+                    {stats?.presentToday ?? 0}
+                    <span className="text-xs font-bold text-indigo-200/70">/{stats?.activeCount ?? 0}</span>
+                  </p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">{stats?.onLeaveTodayCount ?? 0} on leave</p>
+                </Link>
+                <Link
+                  to="/resignation"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Offboarding</p>
+                  <p className="text-2xl font-black text-white mt-2">
+                    {(stats?.resignedCount ?? 0) + (stats?.terminatedCount ?? 0)}
+                  </p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">
+                    {stats?.resignedCount ?? 0} res • {stats?.terminatedCount ?? 0} term
+                  </p>
+                </Link>
+                <Link
+                  to="/payroll"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Net Payroll YTD</p>
+                  <p className="text-xl font-black text-white mt-2 truncate">
+                    ₹{(stats?.totalPayroll ?? 0).toLocaleString("en-IN")}
+                  </p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Open payroll</p>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/directory"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Team Size</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.totalEmployees ?? 0}</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Directory</p>
+                </Link>
+                <Link
+                  to="/attendance"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Attendance</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.attTrend?.[6]?.value ?? 0}%</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Today presence</p>
+                </Link>
+                <Link
+                  to="/leaves"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Pending Leaves</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.pendingLeaves ?? 0}</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Leave portal</p>
+                </Link>
+                <Link
+                  to="/attendance"
+                  className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
+                >
+                  <p className="text-[11px] font-semibold text-indigo-200">Worked Hours</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.personalHours ?? 0}h</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Total logged</p>
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Row 2: Unified KPI Strip */}
-      {isAdmin ? (
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-between shadow-sm">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Active Staff</p>
-              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats?.activeCount ?? 0}</p>
-            </div>
-            <div className="size-10 bg-indigo-100 dark:bg-indigo-900/50 rounded-xl flex items-center justify-center"><Users className="size-5 text-indigo-600 dark:text-indigo-400" /></div>
-          </div>
-          <div className="p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/20 border border-teal-100 dark:border-teal-900/50 flex items-center justify-between shadow-sm">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-teal-600 dark:text-teal-400">On Leave Today</p>
-              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats?.onLeaveTodayCount ?? 0}</p>
-            </div>
-            <div className="size-10 bg-teal-100 dark:bg-teal-900/50 rounded-xl flex items-center justify-center"><CalendarDays className="size-5 text-teal-600 dark:text-teal-400" /></div>
-          </div>
-          <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 flex items-center justify-between shadow-sm">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-rose-600 dark:text-rose-400">Pending Leaves</p>
-              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats?.pendingLeaves ?? 0}</p>
-            </div>
-            <div className="size-10 bg-rose-100 dark:bg-rose-900/50 rounded-xl flex items-center justify-center"><Clock className="size-5 text-rose-600 dark:text-rose-400" /></div>
-          </div>
-          <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 flex items-center justify-between shadow-sm">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">Resigned / Term.</p>
-              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{(stats?.resignedCount ?? 0) + (stats?.terminatedCount ?? 0)}</p>
-              <p className="text-[10px] text-muted-foreground font-semibold">{stats?.resignedCount ?? 0} res • {stats?.terminatedCount ?? 0} term</p>
-            </div>
-            <div className="size-10 bg-amber-100 dark:bg-amber-900/50 rounded-xl flex items-center justify-center"><UserX className="size-5 text-amber-600 dark:text-amber-400" /></div>
-          </div>
-          <div className="col-span-2 sm:col-span-1 p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-between shadow-sm">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Net Payroll YTD</p>
-              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">₹{(stats?.totalPayroll ?? 0).toLocaleString("en-IN")}</p>
-            </div>
-            <div className="size-10 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl flex items-center justify-center"><Wallet className="size-5 text-emerald-600 dark:text-emerald-400" /></div>
-          </div>
+      {/* CLEAN WORKSPACE TABS */}
+      <Tabs
+        value={workspaceTab}
+        onValueChange={(v) => setWorkspaceTab(v as any)}
+        className="space-y-6"
+      >
+        <div className="border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4 overflow-x-auto">
+          <TabsList className="bg-transparent h-auto p-0 gap-6 rounded-none">
+            <TabsTrigger
+              value="overview"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-1 py-3 text-sm font-bold text-muted-foreground data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400"
+            >
+              Overview
+            </TabsTrigger>
+            <TabsTrigger
+              value="rollcall"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-1 py-3 text-sm font-bold text-muted-foreground data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400 gap-2"
+            >
+              {isAdmin || role === "manager" ? "Team Roll-Call" : "My Sessions & ID"}
+              {(isAdmin || role === "manager") && (
+                <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {stats?.presentToday ?? 0}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="celebrations"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-1 py-3 text-sm font-bold text-muted-foreground data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400"
+            >
+              Celebrations &amp; Wishes
+            </TabsTrigger>
+            <TabsTrigger
+              value="analytics"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-1 py-3 text-sm font-bold text-muted-foreground data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400"
+            >
+              Analytics
+            </TabsTrigger>
+          </TabsList>
         </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Users} label="Total Workforce" value={stats?.totalEmployees ?? 0} colorClass="bg-indigo-500" />
-          <StatCard icon={Clock} label="Attendance Rate" value={`${stats?.attTrend?.[6]?.value ?? 96}%`} colorClass="bg-teal-500" />
-          <StatCard icon={CalendarDays} label="Pending Leaves" value={stats?.pendingLeaves ?? 0} colorClass="bg-rose-500" />
-          <StatCard icon={Activity} label="Total Worked Hours" value={`${stats?.personalHours ?? 0}h`} colorClass="bg-amber-500" />
-        </div>
-      )}
 
-      {/* Row 3: Main 2-Column Workspace (Team Roll-Call / Sessions on Left + Celebrations on Right) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-7 space-y-6">
+        {/* TAB 1: OVERVIEW */}
+        <TabsContent value="overview" className="space-y-6 mt-0">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Quick Actions + Pending Approvals (or Sessions) + Announcements & Holidays */}
+            <div className="xl:col-span-6 space-y-6">
+              <QuickActions isAdmin={isAdmin} />
+
+              {isAdmin || role === "manager" ? (
+                <div className="rounded-2xl border bg-white dark:bg-slate-900/90 p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                      <CheckSquare className="size-4 text-indigo-600" /> Pending Approvals
+                    </h3>
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      {pendingTotalCount} pending
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Link
+                      to="/leaves"
+                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">Leave Requests</p>
+                        <p className="text-xl font-black">{stats?.pendingLeaves ?? 0}</p>
+                      </div>
+                      <CalendarDays className="size-5 text-rose-500" />
+                    </Link>
+                    <Link
+                      to="/approvals"
+                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">Manual Punches</p>
+                        <p className="text-xl font-black">{stats?.pendingManualAtt ?? 0}</p>
+                      </div>
+                      <Clock className="size-5 text-amber-500" />
+                    </Link>
+                    <Link
+                      to="/expenses"
+                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="text-[10px] font-bold uppercase text-muted-foreground">Expense Claims</p>
+                        <p className="text-xl font-black">{stats?.pendingExpenses ?? 0}</p>
+                      </div>
+                      <Receipt className="size-5 text-emerald-500" />
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <Clock className="size-4 text-primary" /> Today&apos;s Session Logs
+                    </h3>
+                    <Link to="/attendance" className="text-xs font-bold text-indigo-600 hover:underline">
+                      Full Log
+                    </Link>
+                  </div>
+                  <div className="space-y-2 max-h-[180px] overflow-y-auto custom-scrollbar">
+                    {!myAttendance || myAttendance.length === 0 ? (
+                      <p className="text-xs text-muted-foreground italic py-4 text-center">No check-ins recorded today.</p>
+                    ) : (
+                      myAttendance.map((log: any) => (
+                        <div key={log.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border text-xs">
+                          <div>
+                            <span className="font-bold">{log.check_out ? "Completed" : "In Progress"}</span>
+                            <p className="text-[11px] text-muted-foreground">
+                              In: {new Date(log.check_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {log.check_out ? ` • Out: ${new Date(log.check_out).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
+                            </p>
+                          </div>
+                          <span className="font-bold">
+                            {log.hours_worked ? `${log.hours_worked} hrs` : log.check_out ? "Calculated" : "Active"}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Announcements & Upcoming Holidays */}
+              <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                    <Megaphone className="size-4 text-indigo-500" /> Announcements &amp; Upcoming Holidays
+                  </h3>
+                  <Link to="/announcements" className="text-xs font-bold text-indigo-600 hover:underline">
+                    See all
+                  </Link>
+                </div>
+                <div className="space-y-2.5">
+                  {(stats?.upcomingHolidays || []).slice(0, 2).map((h: any) => (
+                    <div key={h.id} className="flex items-center justify-between p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40 text-xs">
+                      <div>
+                        <p className="font-bold text-slate-800 dark:text-slate-100">{h.name}</p>
+                        <p className="text-[10px] text-muted-foreground">Upcoming Company Holiday</p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                        {new Date(h.date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
+                      </span>
+                    </div>
+                  ))}
+                  {(stats?.announcements || []).slice(0, 2).map((ann: any) => (
+                    <Link key={ann.id} to="/announcements" className="block p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border hover:border-indigo-300 transition-colors text-xs">
+                      <p className="font-bold text-slate-800 dark:text-slate-100 truncate">{ann.title}</p>
+                      <p className="text-[11px] text-muted-foreground truncate mt-0.5">{ann.content}</p>
+                    </Link>
+                  ))}
+                  {(!stats?.upcomingHolidays?.length && !stats?.announcements?.length) && (
+                    <p className="text-xs text-muted-foreground italic text-center py-3">
+                      No upcoming holidays or notices posted.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Birthdays, Work Anniversaries & New Joinees with Hover Wish */}
+            <div className="xl:col-span-6">
+              <DashboardCelebrations
+                employees={stats?.employees || []}
+                senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
+              />
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 2: TEAM ROLL-CALL */}
+        <TabsContent value="rollcall" className="space-y-6 mt-0">
           <TeamRollCallCard isAdmin={isAdmin} role={role} myEmployee={myEmployee} today={today} />
 
           {!isAdmin && (
@@ -864,87 +1050,90 @@ function Dashboard() {
               </Link>
             </div>
           )}
-        </div>
+        </TabsContent>
 
-        <div className="xl:col-span-5">
+        {/* TAB 3: CELEBRATIONS & WISHES */}
+        <TabsContent value="celebrations" className="space-y-6 mt-0">
           <DashboardCelebrations
             employees={stats?.employees || []}
             senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
           />
-        </div>
-      </div>
+        </TabsContent>
 
-      {/* Row 4: Analytics Charts & Branch Map */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {isAdmin && (
-          <>
-            <div className="lg:col-span-4 rounded-2xl border bg-card p-5 shadow-card flex flex-col">
-              <div className="mb-4">
-                <h3 className="font-bold text-base tracking-tight">Weekly Attendance Trends</h3>
-                <p className="text-xs text-muted-foreground font-medium">Average Daily Presence %</p>
-              </div>
-              <div className="h-[230px] w-full flex-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={stats?.attTrend ?? []}>
-                    <defs>
-                      <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.15} />
-                        <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
-                    <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 600 }} dy={8} />
-                    <YAxis hide domain={[0, 100]} />
-                    <Tooltip
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)', padding: '10px' }}
-                      itemStyle={{ fontWeight: 800, color: 'var(--primary)' }}
-                    />
-                    <Area type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={2.5} fillOpacity={1} fill="url(#colorValue)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+        {/* TAB 4: ANALYTICS */}
+        <TabsContent value="analytics" className="space-y-6 mt-0">
+          <div className="grid gap-6 lg:grid-cols-12">
+            {isAdmin && (
+              <>
+                <div className="lg:col-span-4 rounded-2xl border bg-card p-5 shadow-card flex flex-col">
+                  <div className="mb-4">
+                    <h3 className="font-bold text-base tracking-tight">Weekly Attendance Trends</h3>
+                    <p className="text-xs text-muted-foreground font-medium">Average Daily Presence %</p>
+                  </div>
+                  <div className="h-[230px] w-full flex-1">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={stats?.attTrend ?? []}>
+                        <defs>
+                          <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.15} />
+                            <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
+                        <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 600 }} dy={8} />
+                        <YAxis hide domain={[0, 100]} />
+                        <Tooltip
+                          contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)', padding: '10px' }}
+                          itemStyle={{ fontWeight: 800, color: 'var(--primary)' }}
+                        />
+                        <Area type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={2.5} fillOpacity={1} fill="url(#colorValue)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
 
-            <div className="lg:col-span-4 rounded-2xl border bg-card p-5 shadow-card flex flex-col">
-              <div className="mb-4">
-                <h3 className="font-bold text-base tracking-tight">Workforce by Department</h3>
-                <p className="text-xs text-muted-foreground font-medium">Headcount distribution</p>
-              </div>
-              <div className="h-[230px] w-full flex-1">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={stats?.deptData ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 700 }} />
-                    <YAxis hide />
-                    <Tooltip
-                      cursor={{ fill: 'rgba(0,0,0,0.02)' }}
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)' }}
-                    />
-                    <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
-                      {(stats?.deptData ?? []).map((_, i) => (
-                        <Cell key={i} fill={chartColors[i % chartColors.length]} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </>
-        )}
+                <div className="lg:col-span-4 rounded-2xl border bg-card p-5 shadow-card flex flex-col">
+                  <div className="mb-4">
+                    <h3 className="font-bold text-base tracking-tight">Workforce by Department</h3>
+                    <p className="text-xs text-muted-foreground font-medium">Headcount distribution</p>
+                  </div>
+                  <div className="h-[230px] w-full flex-1">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={stats?.deptData ?? []}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
+                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 700 }} />
+                        <YAxis hide />
+                        <Tooltip
+                          cursor={{ fill: 'rgba(0,0,0,0.02)' }}
+                          contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)' }}
+                        />
+                        <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
+                          {(stats?.deptData ?? []).map((_, i) => (
+                            <Cell key={i} fill={chartColors[i % chartColors.length]} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </>
+            )}
 
-        <div className={cn("rounded-2xl border bg-card p-5 shadow-card relative overflow-hidden min-h-[290px] flex flex-col", isAdmin ? "lg:col-span-4" : "lg:col-span-12")}>
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="font-bold text-base tracking-tight">Global Office Presence</h3>
-              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{stats?.locationCount ?? 0} active branches</p>
+            <div className={cn("rounded-2xl border bg-card p-5 shadow-card relative overflow-hidden min-h-[290px] flex flex-col", isAdmin ? "lg:col-span-4" : "lg:col-span-12")}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-bold text-base tracking-tight">Global Office Presence</h3>
+                  <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{stats?.locationCount ?? 0} active branches</p>
+                </div>
+              </div>
+
+              <div className="flex-1 rounded-xl overflow-hidden relative border shadow-inner min-h-[210px]">
+                <OfficeMap locations={stats?.locations ?? []} />
+              </div>
             </div>
           </div>
-
-          <div className="flex-1 rounded-xl overflow-hidden relative border shadow-inner min-h-[210px]">
-            <OfficeMap locations={stats?.locations ?? []} />
-          </div>
-        </div>
-      </div>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={isScannerOpen} onOpenChange={setIsScannerOpen}>
         <DialogContent className="max-w-md rounded-3xl bg-[#020617] text-white border-slate-800 shadow-2xl p-6">
