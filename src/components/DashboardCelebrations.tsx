@@ -1,12 +1,31 @@
 import { useState, useMemo } from "react";
-import { PartyPopper, Calendar, UserPlus, Sparkles, Send, Check } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PartyPopper, Calendar, UserPlus, Sparkles, Check, ThumbsUp, MessageSquare, Smile } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatLocalYmd } from "@/lib/leave-utils";
+
+const WISH_EMOJIS = ["🎉", "🎂", "✨", "👏", "💐", "🥳", "❤️"];
+
+function formatWishTime(isoStr?: string): string {
+  if (!isoStr) return "Just now";
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return "Just now";
+  const now = new Date();
+  const isToday =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const timePart = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).toLowerCase();
+  if (isToday) return `Today at ${timePart}`;
+  const datePart = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return `${datePart} at ${timePart}`;
+}
 
 type CelebrationPeriod = "today" | "tomorrow" | "week";
 type CelebrationKind = "birthday" | "anniversary" | "joinee";
@@ -251,10 +270,13 @@ function CelebrationSection({
 export function DashboardCelebrations({
   employees,
   senderName,
+  myEmployee,
 }: {
   employees: any[];
   senderName: string;
+  myEmployee?: any;
 }) {
+  const qc = useQueryClient();
   const [bdayPeriod, setBdayPeriod] = useState<CelebrationPeriod>("week");
   const [annivPeriod, setAnnivPeriod] = useState<CelebrationPeriod>("week");
   const [joineePeriod, setJoineePeriod] = useState<CelebrationPeriod>("week");
@@ -263,6 +285,30 @@ export function DashboardCelebrations({
   const [wishMessage, setWishMessage] = useState("");
   const [isSendingWish, setIsSendingWish] = useState(false);
   const [wishedMap, setWishedMap] = useState<Record<string, string>>({});
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [likedWishIds, setLikedWishIds] = useState<Set<string>>(new Set());
+  const [activeCommentWishId, setActiveCommentWishId] = useState<string | null>(null);
+  const [commentDraft, setCommentDraft] = useState("");
+  const [commentsByWishId, setCommentsByWishId] = useState<
+    Record<string, { id: string; author: string; text: string; time: string }[]>
+  >({});
+
+  const receiverEmpId = wishTarget?.employee?.id;
+  const { data: receivedWishes = [], isLoading: isLoadingWishes } = useQuery({
+    queryKey: ["celebration-wishes", receiverEmpId],
+    enabled: !!receiverEmpId,
+    queryFn: async () => {
+      const { data, error } = await (supabase.from("birthday_wishes" as any) as any)
+        .select("*, sender:employees!birthday_wishes_sender_employee_id_fkey(id, full_name, photo_url, department, designation)")
+        .eq("receiver_employee_id", receiverEmpId)
+        .order("created_at", { ascending: false });
+      if (error) {
+        console.error("Failed to load wishes:", error);
+        return [];
+      }
+      return (data as any[]) || [];
+    },
+  });
 
   const activeEmployees = useMemo(
     () => (employees || []).filter((e: any) => (e.status || "").toLowerCase() === "active"),
@@ -373,9 +419,24 @@ export function DashboardCelebrations({
   }, [activeEmployees, joineePeriod]);
 
   const openWishDialog = (item: CelebrationItem) => {
-    const key = `${item.kind}-${item.employee.id}`;
+    const firstMsg =
+      item.kind === "birthday"
+        ? `Happy birthday ${item.employee.full_name} 🎉`
+        : item.kind === "anniversary"
+        ? `Happy ${item.years || 1}-year work anniversary ${item.employee.full_name} 🎉`
+        : `Welcome to the team ${item.employee.full_name} 👋`;
     setWishTarget(item);
-    setWishMessage(wishedMap[key] || item.defaultWish);
+    setWishMessage(firstMsg);
+    setShowEmojiPicker(false);
+    setActiveCommentWishId(null);
+  };
+
+  const resolveSenderEmployeeId = (): string | null => {
+    if (myEmployee?.id) return myEmployee.id;
+    const match = (employees || []).find(
+      (e: any) => (e.full_name || "").toLowerCase().includes("admin")
+    );
+    return match?.id || null;
   };
 
   const handleSendWish = async () => {
@@ -388,6 +449,19 @@ export function DashboardCelebrations({
         anniversary: `Happy ${wishTarget.years || 1}-Year Work Anniversary! 🎉`,
         joinee: "Welcome to the Team! 👋",
       };
+
+      const senderEmpId = resolveSenderEmployeeId();
+      if (senderEmpId) {
+        const { error: wishErr } = await (supabase.from("birthday_wishes" as any) as any).insert({
+          sender_employee_id: senderEmpId,
+          receiver_employee_id: emp.id,
+          wish_text: wishMessage.trim(),
+          emoji: wishTarget.kind === "birthday" ? "🎂" : wishTarget.kind === "anniversary" ? "🎉" : "👋",
+        });
+        if (wishErr) {
+          console.error("birthday_wishes insert warning:", wishErr);
+        }
+      }
 
       if (emp.user_id) {
         const { error } = await (supabase.from("notifications" as any) as any).insert({
@@ -405,8 +479,9 @@ export function DashboardCelebrations({
 
       const key = `${wishTarget.kind}-${emp.id}`;
       setWishedMap((prev) => ({ ...prev, [key]: wishMessage.trim() }));
+      await qc.invalidateQueries({ queryKey: ["celebration-wishes", emp.id] });
       toast.success(`Wish sent to ${emp.full_name}! ✨`);
-      setWishTarget(null);
+      setWishMessage("");
     } finally {
       setIsSendingWish(false);
     }
@@ -421,6 +496,17 @@ export function DashboardCelebrations({
         anniversary: "Happy Work Anniversary! 🎉",
         joinee: "Welcome to the Team! 👋",
       };
+      const senderEmpId = resolveSenderEmployeeId();
+      if (senderEmpId) {
+        const wishRows = itemsToWish.map((i) => ({
+          sender_employee_id: senderEmpId,
+          receiver_employee_id: i.employee.id,
+          wish_text: i.defaultWish,
+          emoji: i.kind === "birthday" ? "🎂" : i.kind === "anniversary" ? "🎉" : "👋",
+        }));
+        await (supabase.from("birthday_wishes" as any) as any).insert(wishRows);
+      }
+
       const notificationsPayload = itemsToWish
         .filter((i) => !!i.employee?.user_id)
         .map((i) => ({
@@ -498,58 +584,282 @@ export function DashboardCelebrations({
         emptyText={`No new joinees ${joineePeriod === "today" ? "today" : joineePeriod === "tomorrow" ? "tomorrow" : "this week"}.`}
       />
 
-      {/* Send Wish Dialog */}
-      <Dialog open={!!wishTarget} onOpenChange={(open) => !open && setWishTarget(null)}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-              <Sparkles className="size-5 text-pink-500" />
-              Send Wish to {wishTarget?.employee?.full_name}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border">
-              {wishTarget?.employee?.photo_url ? (
-                <img
-                  src={wishTarget.employee.photo_url}
-                  alt={wishTarget.employee.full_name}
-                  className="size-10 rounded-full object-cover"
-                />
-              ) : (
-                <div className="size-10 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-black text-sm">
-                  {wishTarget?.employee?.full_name?.charAt(0)}
+      {/* Keka-style Right-Side Wishes Drawer */}
+      <Sheet open={!!wishTarget} onOpenChange={(open) => !open && setWishTarget(null)}>
+        <SheetContent
+          side="right"
+          className="w-full sm:max-w-[540px] p-0 flex flex-col overflow-hidden bg-white dark:bg-slate-950"
+        >
+          {wishTarget && (
+            <>
+              {/* Confetti Header Banner */}
+              <div className="relative pt-8 pb-6 px-6 text-center bg-gradient-to-b from-indigo-50/70 via-white to-white dark:from-indigo-950/30 dark:via-slate-950 dark:to-slate-950 border-b overflow-hidden shrink-0">
+                {/* Decorative confetti accents */}
+                <svg
+                  className="pointer-events-none absolute inset-0 w-full h-full opacity-75"
+                  viewBox="0 0 540 160"
+                  fill="none"
+                >
+                  <path d="M40 24c12 8 6 20-4 24" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M120 18c-8 10 2 22 12 18" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M415 26c10 6 10 18-2 22" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" />
+                  <path d="M482 42c-10 8-2 22 10 18" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round" />
+                  <rect x="75" y="45" width="9" height="5" rx="2" transform="rotate(24 75 45)" fill="#8b5cf6" />
+                  <rect x="170" y="20" width="8" height="4" rx="2" transform="rotate(-18 170 20)" fill="#312e81" />
+                  <rect x="355" y="18" width="9" height="5" rx="2" transform="rotate(30 355 18)" fill="#6366f1" />
+                  <rect x="455" y="75" width="8" height="4" rx="2" transform="rotate(-24 455 75)" fill="#8b5cf6" />
+                  <circle cx="52" cy="82" r="3" fill="#a78bfa" />
+                  <circle cx="496" cy="24" r="3" fill="#a78bfa" />
+                </svg>
+
+                <div className="relative z-10 flex flex-col items-center">
+                  {wishTarget.employee?.photo_url ? (
+                    <img
+                      src={wishTarget.employee.photo_url}
+                      alt={wishTarget.employee.full_name}
+                      className="size-16 rounded-full object-cover border-2 border-white dark:border-slate-800 shadow-md"
+                    />
+                  ) : (
+                    <div className="size-16 rounded-full bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-200 flex items-center justify-center font-black text-xl border-2 border-white dark:border-slate-800 shadow-md">
+                      {wishTarget.employee?.full_name?.charAt(0)}
+                    </div>
+                  )}
+
+                  <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
+                    {wishTarget.employee?.full_name}
+                  </h3>
+                  <p className="text-xs text-muted-foreground font-medium">
+                    {wishTarget.employee?.designation || wishTarget.employee?.department || "Team Member"}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {wishTarget.kind === "birthday"
+                      ? "Wish them a happy birthday"
+                      : wishTarget.kind === "anniversary"
+                      ? `Wish them a happy ${wishTarget.years || 1}-year work anniversary`
+                      : "Welcome them to the team"}
+                  </p>
                 </div>
-              )}
-              <div>
-                <p className="text-sm font-bold">{wishTarget?.employee?.full_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {wishTarget?.employee?.department || "Team Member"} • {wishTarget?.displayDate}
-                </p>
               </div>
-            </div>
-            <Textarea
-              value={wishMessage}
-              onChange={(e) => setWishMessage(e.target.value)}
-              rows={4}
-              placeholder="Write your wish message..."
-              className="rounded-xl text-sm"
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setWishTarget(null)} disabled={isSendingWish}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSendWish}
-              disabled={isSendingWish || !wishMessage.trim()}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-1.5"
-            >
-              <Send className="size-4" />
-              {isSendingWish ? "Sending..." : "Send Wish"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+
+              {/* Wish Composer + Wishes Received Feed */}
+              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+                {/* Composer Card */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
+                  <div className="flex items-start gap-3">
+                    {myEmployee?.photo_url ? (
+                      <img
+                        src={myEmployee.photo_url}
+                        alt={senderName}
+                        className="size-9 rounded-full object-cover shrink-0 mt-1 border"
+                      />
+                    ) : (
+                      <div className="size-9 rounded-full bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-200 flex items-center justify-center font-bold text-xs shrink-0 mt-1">
+                        {senderName?.charAt(0)?.toUpperCase() || "A"}
+                      </div>
+                    )}
+                    <Textarea
+                      value={wishMessage}
+                      onChange={(e) => setWishMessage(e.target.value)}
+                      rows={3}
+                      placeholder={`Write your wish for ${wishTarget.employee?.full_name}...`}
+                      className="border-none shadow-none focus-visible:ring-0 resize-none p-1 text-sm bg-transparent"
+                    />
+                  </div>
+
+                  {showEmojiPicker && (
+                    <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border w-fit">
+                      {WISH_EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          onClick={() => setWishMessage((prev) => `${prev}${prev.endsWith(" ") || !prev ? "" : " "}${em}`)}
+                          className="text-base hover:scale-125 transition-transform px-1"
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setShowEmojiPicker((v) => !v)}
+                      className="text-muted-foreground hover:text-indigo-600 transition-colors p-1 rounded-md"
+                      title="Add emoji"
+                    >
+                      <Smile className="size-4" />
+                    </button>
+
+                    <Button
+                      onClick={handleSendWish}
+                      disabled={isSendingWish || !wishMessage.trim()}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 h-9 rounded-lg"
+                    >
+                      {isSendingWish ? "Sending..." : "Wish"}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Wishes Received List */}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    Wishes Received ({receivedWishes.length})
+                  </h4>
+
+                  {isLoadingWishes ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground animate-pulse">
+                      Loading wishes...
+                    </div>
+                  ) : receivedWishes.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground border border-dashed rounded-xl">
+                      No wishes yet. Be the first to wish {wishTarget.employee?.full_name}!
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {receivedWishes.map((w: any) => {
+                        const isLiked = likedWishIds.has(w.id);
+                        const replies = commentsByWishId[w.id] || [];
+                        const isCommentOpen = activeCommentWishId === w.id;
+
+                        return (
+                          <div key={w.id} className="py-4 space-y-2.5">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                {w.sender?.photo_url ? (
+                                  <img
+                                    src={w.sender.photo_url}
+                                    alt={w.sender.full_name}
+                                    className="size-9 rounded-full object-cover shrink-0 border"
+                                  />
+                                ) : (
+                                  <div className="size-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
+                                    {w.sender?.full_name?.charAt(0) || "?"}
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                    {w.sender?.full_name || "Colleague"}
+                                  </p>
+                                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 break-words">
+                                    {w.wish_text}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-[11px] text-muted-foreground shrink-0">
+                                {formatWishTime(w.created_at)}
+                              </span>
+                            </div>
+
+                            <div className="pl-12 flex items-center justify-between text-xs text-muted-foreground">
+                              <div className="flex items-center gap-4">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLikedWishIds((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(w.id)) next.delete(w.id);
+                                      else next.add(w.id);
+                                      return next;
+                                    });
+                                  }}
+                                  className={cn(
+                                    "inline-flex items-center gap-1 font-medium hover:text-indigo-600 transition-colors",
+                                    isLiked && "text-indigo-600 font-bold"
+                                  )}
+                                >
+                                  <ThumbsUp className="size-3.5" />
+                                  {isLiked ? "Liked (1)" : "Like"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveCommentWishId(isCommentOpen ? null : w.id);
+                                    setCommentDraft("");
+                                  }}
+                                  className="inline-flex items-center gap-1 font-medium hover:text-indigo-600 transition-colors"
+                                >
+                                  <MessageSquare className="size-3.5" /> Comment
+                                </button>
+                              </div>
+                              <span className="text-[11px]">
+                                {replies.length} Comment{replies.length !== 1 ? "s" : ""}
+                              </span>
+                            </div>
+
+                            {replies.length > 0 && (
+                              <div className="pl-12 space-y-1.5 pt-1">
+                                {replies.map((rep) => (
+                                  <div key={rep.id} className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border text-xs">
+                                    <span className="font-bold text-slate-800 dark:text-slate-200">{rep.author}: </span>
+                                    <span className="text-slate-600 dark:text-slate-300">{rep.text}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {isCommentOpen && (
+                              <div className="pl-12 flex items-center gap-2 pt-1">
+                                <Input
+                                  value={commentDraft}
+                                  onChange={(e) => setCommentDraft(e.target.value)}
+                                  placeholder="Write a comment..."
+                                  className="h-8 text-xs"
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" && commentDraft.trim()) {
+                                      e.preventDefault();
+                                      setCommentsByWishId((prev) => ({
+                                        ...prev,
+                                        [w.id]: [
+                                          ...(prev[w.id] || []),
+                                          {
+                                            id: `${Date.now()}`,
+                                            author: senderName,
+                                            text: commentDraft.trim(),
+                                            time: "Just now",
+                                          },
+                                        ],
+                                      }));
+                                      setCommentDraft("");
+                                    }
+                                  }}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 text-xs font-bold"
+                                  onClick={() => {
+                                    if (!commentDraft.trim()) return;
+                                    setCommentsByWishId((prev) => ({
+                                      ...prev,
+                                      [w.id]: [
+                                        ...(prev[w.id] || []),
+                                        {
+                                          id: `${Date.now()}`,
+                                          author: senderName,
+                                          text: commentDraft.trim(),
+                                          time: "Just now",
+                                        },
+                                      ],
+                                    }));
+                                    setCommentDraft("");
+                                  }}
+                                >
+                                  Post
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

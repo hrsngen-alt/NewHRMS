@@ -971,6 +971,7 @@ function Dashboard() {
               <DashboardCelebrations
                 employees={stats?.employees || []}
                 senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
+                myEmployee={myEmployee}
               />
             </div>
           </div>
@@ -1057,6 +1058,7 @@ function Dashboard() {
           <DashboardCelebrations
             employees={stats?.employees || []}
             senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
+            myEmployee={myEmployee}
           />
         </TabsContent>
 
