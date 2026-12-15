@@ -17,6 +17,7 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { normalizeDepartment } from "@/lib/departments";
 import { TeamRollCallCard } from "@/components/TeamRollCallCard";
+import { DashboardCelebrations } from "@/components/DashboardCelebrations";
 
 export const Route = createFileRoute("/dashboard")({ component: () => <AppShell><Dashboard /></AppShell> });
 
@@ -64,35 +65,35 @@ function BirthdayWishesCard({ birthdays, myEmployeeId }: { birthdays: any[], myE
 
 function QuickActions() {
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border shadow-sm mb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center gap-2 mb-4">
-        <Zap className="size-5 text-amber-500" />
-        <h3 className="font-bold text-lg">Quick Actions</h3>
+    <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border shadow-sm h-full flex flex-col justify-between">
+      <div className="flex items-center gap-2 mb-3">
+        <Zap className="size-4 text-amber-500" />
+        <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Quick Actions</h3>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Link to="/attendance" className="flex flex-col items-center justify-center p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors gap-2 text-center">
-          <div className="size-10 bg-white dark:bg-indigo-900 shadow-sm rounded-full flex items-center justify-center">
-            <Clock className="size-5" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 flex-1">
+        <Link to="/attendance" className="flex items-center gap-3 p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors">
+          <div className="size-9 bg-white dark:bg-indigo-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
+            <Clock className="size-4" />
           </div>
-          <span className="font-bold text-sm">Attendance</span>
+          <span className="font-bold text-xs">Attendance</span>
         </Link>
-        <Link to="/leaves" className="flex flex-col items-center justify-center p-4 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors gap-2 text-center">
-          <div className="size-10 bg-white dark:bg-rose-900 shadow-sm rounded-full flex items-center justify-center">
-            <CalendarDays className="size-5" />
+        <Link to="/leaves" className="flex items-center gap-3 p-3 rounded-2xl bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors">
+          <div className="size-9 bg-white dark:bg-rose-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
+            <CalendarDays className="size-4" />
           </div>
-          <span className="font-bold text-sm">Request Leave</span>
+          <span className="font-bold text-xs">Request Leave</span>
         </Link>
-        <Link to="/doctor-visits" className="flex flex-col items-center justify-center p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors gap-2 text-center">
-          <div className="size-10 bg-white dark:bg-emerald-900 shadow-sm rounded-full flex items-center justify-center">
-            <Activity className="size-5" />
+        <Link to="/doctor-visits" className="flex items-center gap-3 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors">
+          <div className="size-9 bg-white dark:bg-emerald-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
+            <Activity className="size-4" />
           </div>
-          <span className="font-bold text-sm">Doctor Visits</span>
+          <span className="font-bold text-xs">Doctor Visits</span>
         </Link>
-        <Link to="/profile" className="flex flex-col items-center justify-center p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors gap-2 text-center">
-          <div className="size-10 bg-white dark:bg-amber-900 shadow-sm rounded-full flex items-center justify-center">
-            <Award className="size-5" />
+        <Link to="/profile" className="flex items-center gap-3 p-3 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors">
+          <div className="size-9 bg-white dark:bg-amber-900 shadow-sm rounded-xl flex items-center justify-center shrink-0">
+            <Award className="size-4" />
           </div>
-          <span className="font-bold text-sm">Digital ID</span>
+          <span className="font-bold text-xs">Digital ID</span>
         </Link>
       </div>
     </div>
@@ -416,6 +417,7 @@ function Dashboard() {
         attTrend,
         locations: (loc as any).data || [],
         locationCount: (loc as any).data?.length ?? 0,
+        employees: allEmps,
         recentHires: allEmps.slice(0, 3)
       };
     },
@@ -637,191 +639,167 @@ function Dashboard() {
         )}
       </div>
 
-      {/* Quick Attendance Action Banner */}
-      {myEmployee && (
-        <div className={cn(
-          "rounded-3xl border p-6 md:p-8 transition-all relative overflow-hidden group shadow-card flex flex-col md:flex-row md:items-center justify-between gap-6",
-          isCheckedIn
-            ? "bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/20"
-            : "bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent border-indigo-500/20"
-        )}>
-          {/* Decorative background blob */}
+      {/* Row 1: Attendance Check-In & Scan QR + Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {myEmployee && (
           <div className={cn(
-            "absolute -right-16 -bottom-16 size-48 rounded-full opacity-20 blur-3xl pointer-events-none transition-transform group-hover:scale-110",
-            isCheckedIn ? "bg-emerald-500" : "bg-indigo-500"
-          )} />
-
-          <div className="flex items-start gap-4 z-10">
+            "lg:col-span-7 rounded-3xl border p-6 transition-all relative overflow-hidden group shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-5",
+            isCheckedIn
+              ? "bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/20"
+              : "bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent border-indigo-500/20"
+          )}>
             <div className={cn(
-              "inline-flex size-14 items-center justify-center rounded-2xl shrink-0 shadow-sm transition-all",
-              isCheckedIn
-                ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
-                : "bg-indigo-500/20 text-indigo-600 dark:text-indigo-400"
-            )}>
-              {isCheckedIn ? (
-                <Clock className="size-7 animate-pulse text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <Play className="size-7 text-indigo-600 dark:text-indigo-400" />
-              )}
-            </div>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
-                  isCheckedIn
-                    ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                )}>
-                  <span className={cn("size-1.5 rounded-full", isCheckedIn ? "bg-emerald-500 animate-ping" : "bg-slate-400")} />
-                  {isCheckedIn ? "Checked In" : "Offline / Checked Out"}
-                </span>
-                {isMarketing && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 text-[10px] font-black uppercase tracking-wider">
-                    <Plane className="size-3" /> Field Mode
-                  </span>
+              "absolute -right-16 -bottom-16 size-48 rounded-full opacity-20 blur-3xl pointer-events-none transition-transform group-hover:scale-110",
+              isCheckedIn ? "bg-emerald-500" : "bg-indigo-500"
+            )} />
+
+            <div className="flex items-start gap-4 z-10">
+              <div className={cn(
+                "inline-flex size-12 items-center justify-center rounded-2xl shrink-0 shadow-sm",
+                isCheckedIn
+                  ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                  : "bg-indigo-500/20 text-indigo-600 dark:text-indigo-400"
+              )}>
+                {isCheckedIn ? (
+                  <Clock className="size-6 animate-pulse text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Play className="size-6 text-indigo-600 dark:text-indigo-400" />
                 )}
               </div>
-              <h2 className="font-display text-2xl font-black tracking-tight text-foreground mt-1">
-                {isCheckedIn ? "Active Work Session" : "Ready to start your shift?"}
-              </h2>
-              <p className="text-sm text-muted-foreground font-medium max-w-xl leading-relaxed">
-                {isCheckedIn
-                  ? `You checked in today at ${latestSession?.check_in ? new Date(latestSession.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}. Have a productive day!`
-                  : "Register your attendance now to log your hours. Location access is required."}
-              </p>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
+                    isCheckedIn
+                      ? "bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  )}>
+                    <span className={cn("size-1.5 rounded-full", isCheckedIn ? "bg-emerald-500 animate-ping" : "bg-slate-400")} />
+                    {isCheckedIn ? "Checked In" : "Offline / Checked Out"}
+                  </span>
+                  {isMarketing && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 text-[10px] font-black uppercase tracking-wider">
+                      <Plane className="size-3" /> Field Mode
+                    </span>
+                  )}
+                </div>
+                <h2 className="font-display text-xl font-black tracking-tight text-foreground">
+                  {isCheckedIn ? "Active Work Session" : "Ready to start your shift?"}
+                </h2>
+                <p className="text-xs text-muted-foreground font-medium max-w-md">
+                  {isCheckedIn
+                    ? `Checked in at ${latestSession?.check_in ? new Date(latestSession.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'}`
+                    : "Register attendance or scan Office QR to log hours."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 z-10 shrink-0">
+              {isCheckedIn && (
+                <div className="flex flex-col items-center justify-center px-3.5 py-2 bg-card/70 backdrop-blur-md rounded-xl border text-center">
+                  <span className="text-[9px] text-muted-foreground font-black uppercase tracking-widest leading-none">Timer</span>
+                  <span className="text-xl font-black font-display text-primary tracking-tight tabular-nums mt-1 leading-none">
+                    {elapsed}
+                  </span>
+                </div>
+              )}
+
+              {isCheckedIn ? (
+                <Button
+                  onClick={() => punch("out")}
+                  variant="destructive"
+                  disabled={isPunching}
+                  className="h-12 px-5 rounded-xl gap-2 text-sm font-black shadow-md"
+                >
+                  {isPunching ? <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Square className="size-4 fill-current" />}
+                  {isPunching ? "Checking out..." : "End Session"}
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => punch("in")}
+                  disabled={isPunching}
+                  className="h-12 px-5 rounded-xl gap-2 text-sm font-black shadow-md"
+                >
+                  {isPunching ? <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Play className="size-4 fill-current" />}
+                  {isPunching ? "Checking in..." : "Check In"}
+                </Button>
+              )}
+              <Button
+                onClick={() => setIsScannerOpen(true)}
+                variant="outline"
+                className="h-12 px-4 rounded-xl gap-2 text-sm font-black border-2 bg-white/70 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-800"
+              >
+                <Scan className="size-4" /> Scan QR
+              </Button>
             </div>
           </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 z-10 w-full md:w-auto">
-            {isCheckedIn && (
-              <div className="flex flex-col items-center md:items-end justify-center px-4 py-2 bg-card/60 backdrop-blur-md rounded-2xl border text-center md:text-right shrink-0">
-                <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none">Shift Duration</span>
-                <span className="text-3xl font-black font-display text-primary tracking-tighter tabular-nums mt-1 leading-none">
-                  {elapsed}
-                </span>
-              </div>
-            )}
-
-            {isCheckedIn ? (
-              <Button
-                onClick={() => punch("out")}
-                variant="destructive"
-                disabled={isPunching}
-                className="h-14 px-8 rounded-2xl gap-3 text-base font-black shadow-lg shadow-red-100 dark:shadow-none hover:bg-rose-600 transition-all cursor-pointer w-full md:w-auto"
-              >
-                {isPunching ? <div className="size-5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Square className="size-5 fill-current" />}
-                {isPunching ? "Checking out..." : "End Session"}
-              </Button>
-            ) : (
-              <Button
-                onClick={() => punch("in")}
-                disabled={isPunching}
-                className="h-14 px-8 rounded-2xl gap-3 text-base font-black shadow-lg shadow-indigo-100 dark:shadow-none hover:bg-indigo-600 transition-all cursor-pointer w-full md:w-auto"
-              >
-                {isPunching ? <div className="size-5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Play className="size-5 fill-current" />}
-                {isPunching ? "Checking in..." : "Check In Now"}
-              </Button>
-            )}
-            <Button
-              onClick={() => setIsScannerOpen(true)}
-              variant="outline"
-              className="h-14 px-6 rounded-2xl gap-3 text-base font-black w-full md:w-auto border-2 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <Scan className="size-5" /> Scan QR
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {birthdays.length > 0 && (
-        <BirthdayWishesCard birthdays={birthdays} myEmployeeId={myEmployee?.id} />
-      )}
-      {/* --- QUICK ACTIONS WIDGET --- */}
-      <QuickActions />
-
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={Users} label="Total Workforce" value={stats?.totalEmployees ?? 0} trend="up" trendValue="+3.2%" colorClass="bg-indigo-500" />
-        <StatCard icon={Clock} label="Attendance Rate" value={`${stats?.attTrend?.[6]?.value ?? 96}%`} trend="up" trendValue="+0.8%" colorClass="bg-teal-500" />
-        <StatCard icon={CalendarDays} label="Pending Leaves" value={stats?.pendingLeaves ?? 0} colorClass="bg-rose-500" />
-        {isAdmin ? (
-          <StatCard icon={Wallet} label="Net Payroll YTD" value={`₹${(stats?.totalPayroll ?? 0).toLocaleString("en-IN")}`} trend="up" trendValue="+12%" colorClass="bg-amber-500" />
-        ) : (
-          <StatCard icon={Activity} label="Personal Performance" value={`${stats?.personalHours ?? 0}h`} trend="up" trendValue="+5.4%" colorClass="bg-amber-500" />
         )}
+
+        <div className={myEmployee ? "lg:col-span-5" : "lg:col-span-12"}>
+          <QuickActions />
+        </div>
       </div>
 
-      {isAdmin && (
-        <div className="grid gap-4 grid-cols-2 md:grid-cols-4 mt-6">
-          <div className="p-5 rounded-[24px] bg-indigo-50/80 dark:bg-indigo-950/20 border-2 border-indigo-100 dark:border-indigo-900/50 flex items-center justify-between shadow-sm">
+      {/* Row 2: Unified KPI Strip */}
+      {isAdmin ? (
+        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-between shadow-sm">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400 mb-1">Active Staff</p>
-              <p className="text-3xl font-black text-slate-800 dark:text-slate-200">{stats?.activeCount ?? 0}</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Active Staff</p>
+              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats?.activeCount ?? 0}</p>
             </div>
-            <div className="size-12 bg-indigo-100 dark:bg-indigo-900/50 rounded-2xl flex items-center justify-center"><Users className="size-6 text-indigo-600 dark:text-indigo-400" /></div>
+            <div className="size-10 bg-indigo-100 dark:bg-indigo-900/50 rounded-xl flex items-center justify-center"><Users className="size-5 text-indigo-600 dark:text-indigo-400" /></div>
           </div>
-          <div className="p-5 rounded-[24px] bg-teal-50/80 dark:bg-teal-950/20 border-2 border-teal-100 dark:border-teal-900/50 flex items-center justify-between shadow-sm">
+          <div className="p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/20 border border-teal-100 dark:border-teal-900/50 flex items-center justify-between shadow-sm">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-teal-600 dark:text-teal-400 mb-1">On Leave Today</p>
-              <p className="text-3xl font-black text-slate-800 dark:text-slate-200">{stats?.onLeaveTodayCount ?? 0}</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-teal-600 dark:text-teal-400">On Leave Today</p>
+              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats?.onLeaveTodayCount ?? 0}</p>
             </div>
-            <div className="size-12 bg-teal-100 dark:bg-teal-900/50 rounded-2xl flex items-center justify-center"><CalendarDays className="size-6 text-teal-600 dark:text-teal-400" /></div>
+            <div className="size-10 bg-teal-100 dark:bg-teal-900/50 rounded-xl flex items-center justify-center"><CalendarDays className="size-5 text-teal-600 dark:text-teal-400" /></div>
           </div>
-          <div className="p-5 rounded-[24px] bg-amber-50/80 dark:bg-amber-950/20 border-2 border-amber-100 dark:border-amber-900/50 flex items-center justify-between shadow-sm">
+          <div className="p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/50 flex items-center justify-between shadow-sm">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 mb-1">Resigned</p>
-              <p className="text-3xl font-black text-slate-800 dark:text-slate-200">{stats?.resignedCount ?? 0}</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-rose-600 dark:text-rose-400">Pending Leaves</p>
+              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{stats?.pendingLeaves ?? 0}</p>
             </div>
-            <div className="size-12 bg-amber-100 dark:bg-amber-900/50 rounded-2xl flex items-center justify-center"><LogOut className="size-6 text-amber-600 dark:text-amber-400" /></div>
+            <div className="size-10 bg-rose-100 dark:bg-rose-900/50 rounded-xl flex items-center justify-center"><Clock className="size-5 text-rose-600 dark:text-rose-400" /></div>
           </div>
-          <div className="p-5 rounded-[24px] bg-red-50/80 dark:bg-red-950/20 border-2 border-red-100 dark:border-red-900/50 flex items-center justify-between shadow-sm">
+          <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/50 flex items-center justify-between shadow-sm">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-red-600 dark:text-red-400 mb-1">Terminated</p>
-              <p className="text-3xl font-black text-slate-800 dark:text-slate-200">{stats?.terminatedCount ?? 0}</p>
+              <p className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">Resigned / Term.</p>
+              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">{(stats?.resignedCount ?? 0) + (stats?.terminatedCount ?? 0)}</p>
+              <p className="text-[10px] text-muted-foreground font-semibold">{stats?.resignedCount ?? 0} res • {stats?.terminatedCount ?? 0} term</p>
             </div>
-            <div className="size-12 bg-red-100 dark:bg-red-900/50 rounded-2xl flex items-center justify-center"><UserX className="size-6 text-red-600 dark:text-red-400" /></div>
+            <div className="size-10 bg-amber-100 dark:bg-amber-900/50 rounded-xl flex items-center justify-center"><UserX className="size-5 text-amber-600 dark:text-amber-400" /></div>
           </div>
+          <div className="col-span-2 sm:col-span-1 p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50 flex items-center justify-between shadow-sm">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Net Payroll YTD</p>
+              <p className="text-2xl font-black text-slate-800 dark:text-slate-100 mt-0.5">₹{(stats?.totalPayroll ?? 0).toLocaleString("en-IN")}</p>
+            </div>
+            <div className="size-10 bg-emerald-100 dark:bg-emerald-900/50 rounded-xl flex items-center justify-center"><Wallet className="size-5 text-emerald-600 dark:text-emerald-400" /></div>
+          </div>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard icon={Users} label="Total Workforce" value={stats?.totalEmployees ?? 0} colorClass="bg-indigo-500" />
+          <StatCard icon={Clock} label="Attendance Rate" value={`${stats?.attTrend?.[6]?.value ?? 96}%`} colorClass="bg-teal-500" />
+          <StatCard icon={CalendarDays} label="Pending Leaves" value={stats?.pendingLeaves ?? 0} colorClass="bg-rose-500" />
+          <StatCard icon={Activity} label="Total Worked Hours" value={`${stats?.personalHours ?? 0}h`} colorClass="bg-amber-500" />
         </div>
       )}
 
-      <TeamRollCallCard isAdmin={isAdmin} role={role} myEmployee={myEmployee} today={today} />
+      {/* Row 3: Main 2-Column Workspace (Team Roll-Call / Sessions on Left + Celebrations on Right) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-7 space-y-6">
+          <TeamRollCallCard isAdmin={isAdmin} role={role} myEmployee={myEmployee} today={today} />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {isAdmin ? (
-          <div className="lg:col-span-12 rounded-2xl border bg-card p-6 shadow-card overflow-hidden group">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <h3 className="font-bold text-xl tracking-tight">Weekly Attendance Trends</h3>
-                <p className="text-xs text-muted-foreground font-medium mt-1">Average Daily Presence %</p>
-              </div>
-            </div>
-            <div className="h-[300px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stats?.attTrend ?? []}>
-                  <defs>
-                    <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.1} />
-                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
-                  <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#94a3b8', fontWeight: 600 }} dy={10} />
-                  <YAxis hide domain={[0, 100]} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)', padding: '12px' }}
-                    itemStyle={{ fontWeight: 800, color: 'var(--primary)' }}
-                  />
-                  <Area type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={3} fillOpacity={1} fill="url(#colorValue)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        ) : (
-          <div className="lg:col-span-12">
+          {!isAdmin && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="rounded-2xl border bg-card p-6 shadow-card flex flex-col justify-between transition-all hover:shadow-elegant group min-h-[300px]">
+              <div className="rounded-2xl border bg-card p-6 shadow-card flex flex-col justify-between min-h-[260px]">
                 <div>
                   <h3 className="font-bold text-lg tracking-tight flex items-center gap-2.5">
-                    <Clock className="size-5 text-primary" /> Today's Session Logs
+                    <Clock className="size-5 text-primary" /> Today&apos;s Session Logs
                   </h3>
                   <p className="text-xs text-muted-foreground font-medium mt-1">Your check-in and check-out logs for today</p>
                 </div>
@@ -868,61 +846,101 @@ function Dashboard() {
                 </div>
               </div>
 
-              <Link to="/profile" className="rounded-[32px] border bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 p-8 shadow-elegant flex flex-col justify-between transition-all hover:scale-[1.02] active:scale-95 group relative overflow-hidden">
-                <div className="absolute top-0 right-0 size-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+              <Link to="/profile" className="rounded-3xl border bg-gradient-to-br from-indigo-600 via-indigo-700 to-purple-800 p-6 shadow-elegant flex flex-col justify-between transition-all hover:scale-[1.01] group relative overflow-hidden">
+                <div className="absolute top-0 right-0 size-48 bg-white/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
                 <div className="flex items-center justify-between text-white/80 relative z-10">
-                  <Award className="size-8" />
-                  <div className="px-3 py-1 rounded-full bg-white/20 flex items-center justify-center text-[10px] font-black uppercase tracking-widest backdrop-blur-md border border-white/10">
+                  <Award className="size-7" />
+                  <div className="px-3 py-1 rounded-full bg-white/20 text-[10px] font-black uppercase tracking-widest border border-white/10">
                     Digital ID
                   </div>
                 </div>
-                <div className="mt-12 relative z-10">
-                  <p className="text-[10px] font-black text-white/50 uppercase tracking-widest">Identity Pass</p>
-                  <p className="text-3xl font-black text-white tracking-tight leading-tight mt-2">Show My SN Gene ID</p>
-                  <div className="mt-6 flex items-center gap-3 text-sm font-bold text-white/80 group-hover:text-white transition-colors">
-                    Scan for Office Entry <ArrowRight className="size-5 group-hover:translate-x-1 transition-transform" />
+                <div className="mt-8 relative z-10">
+                  <p className="text-[10px] font-black text-white/60 uppercase tracking-widest">Identity Pass</p>
+                  <p className="text-2xl font-black text-white tracking-tight mt-1">Show My SN Gene ID</p>
+                  <div className="mt-4 flex items-center gap-2 text-xs font-bold text-white/80 group-hover:text-white">
+                    Scan for Office Entry <ArrowRight className="size-4 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </div>
               </Link>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        <div className="xl:col-span-5">
+          <DashboardCelebrations
+            employees={stats?.employees || []}
+            senderName={isAdmin ? "Admin" : myEmployee?.full_name || "Colleague"}
+          />
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Row 4: Analytics Charts & Branch Map */}
+      <div className="grid gap-6 lg:grid-cols-12">
         {isAdmin && (
-          <div className="rounded-2xl border bg-card p-6 shadow-card">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="font-bold text-xl tracking-tight">Workforce by Department</h3>
+          <>
+            <div className="lg:col-span-4 rounded-2xl border bg-card p-5 shadow-card flex flex-col">
+              <div className="mb-4">
+                <h3 className="font-bold text-base tracking-tight">Weekly Attendance Trends</h3>
+                <p className="text-xs text-muted-foreground font-medium">Average Daily Presence %</p>
+              </div>
+              <div className="h-[230px] w-full flex-1">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={stats?.attTrend ?? []}>
+                    <defs>
+                      <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.15} />
+                        <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
+                    <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8', fontWeight: 600 }} dy={8} />
+                    <YAxis hide domain={[0, 100]} />
+                    <Tooltip
+                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)', padding: '10px' }}
+                      itemStyle={{ fontWeight: 800, color: 'var(--primary)' }}
+                    />
+                    <Area type="monotone" dataKey="value" stroke="var(--primary)" strokeWidth={2.5} fillOpacity={1} fill="url(#colorValue)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-            <div className="h-[250px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats?.deptData ?? []}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 700 }} />
-                  <YAxis hide />
-                  <Tooltip
-                    cursor={{ fill: 'rgba(0,0,0,0.02)' }}
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)' }}
-                  />
-                  <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={32}>
-                    {(stats?.deptData ?? []).map((_, i) => (
-                      <Cell key={i} fill={chartColors[i % chartColors.length]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+
+            <div className="lg:col-span-4 rounded-2xl border bg-card p-5 shadow-card flex flex-col">
+              <div className="mb-4">
+                <h3 className="font-bold text-base tracking-tight">Workforce by Department</h3>
+                <p className="text-xs text-muted-foreground font-medium">Headcount distribution</p>
+              </div>
+              <div className="h-[230px] w-full flex-1">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={stats?.deptData ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#94a3b8', fontWeight: 700 }} />
+                    <YAxis hide />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(0,0,0,0.02)' }}
+                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: 'var(--shadow-elegant)' }}
+                    />
+                    <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={26}>
+                      {(stats?.deptData ?? []).map((_, i) => (
+                        <Cell key={i} fill={chartColors[i % chartColors.length]} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-          </div>
+          </>
         )}
 
-        <div className="rounded-2xl border bg-card p-6 shadow-card relative overflow-hidden group min-h-[400px] flex flex-col">
-          <div className="flex flex-col gap-1 mb-6">
-            <h3 className="font-bold text-xl tracking-tight">Global Office Presence</h3>
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{stats?.locationCount ?? 0} active branches</p>
+        <div className={cn("rounded-2xl border bg-card p-5 shadow-card relative overflow-hidden min-h-[290px] flex flex-col", isAdmin ? "lg:col-span-4" : "lg:col-span-12")}>
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="font-bold text-base tracking-tight">Global Office Presence</h3>
+              <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">{stats?.locationCount ?? 0} active branches</p>
+            </div>
           </div>
 
-          <div className="flex-1 rounded-xl overflow-hidden relative border shadow-inner">
+          <div className="flex-1 rounded-xl overflow-hidden relative border shadow-inner min-h-[210px]">
             <OfficeMap locations={stats?.locations ?? []} />
           </div>
         </div>

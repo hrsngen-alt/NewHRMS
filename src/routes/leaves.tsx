@@ -118,7 +118,7 @@ function LeavesPage() {
       }
 
       const breakdown = calculateLeaveWorkingDays(start, end, holidaySet);
-      const days = breakdown.workingDays > 0 ? breakdown.workingDays : Math.max(1, breakdown.calendarDays);
+      const days = Math.max(1, breakdown.calendarDays);
 
       const { error } = await supabase.from("leaves").insert({
         employee_id: targetEmployeeId, 
@@ -141,7 +141,7 @@ function LeavesPage() {
         return;
       }
 
-      toast.success(`Leave requested (${days} working day${days !== 1 ? "s" : ""})`);
+      toast.success(`Leave requested (${days} day${days !== 1 ? "s" : ""})`);
       setOpen(false);
       setStartDate("");
       setEndDate("");
@@ -238,14 +238,14 @@ function LeavesPage() {
                   {leaveBreakdown.calendarDays > 0 && (
                     <div className="bg-indigo-50 dark:bg-indigo-900/20 p-3 rounded-xl border border-indigo-100 dark:border-indigo-800 flex flex-col gap-1 text-sm font-bold text-indigo-700 dark:text-indigo-400">
                       <div className="flex justify-between items-center">
-                        <span>Calculated Working Days:</span>
+                        <span>Total Leave Days:</span>
                         <span className="text-lg">
-                          {(workingDays > 0 ? workingDays : leaveBreakdown.calendarDays)} day{(workingDays > 0 ? workingDays : leaveBreakdown.calendarDays) !== 1 ? 's' : ''}
+                          {leaveBreakdown.calendarDays} day{leaveBreakdown.calendarDays !== 1 ? 's' : ''}
                         </span>
                       </div>
                       {(leaveBreakdown.excludedSundays > 0 || leaveBreakdown.excludedHolidays > 0) && (
                         <p className="text-[11px] font-medium text-indigo-600/80 dark:text-indigo-300/80">
-                          {leaveBreakdown.calendarDays} calendar days (excl. {leaveBreakdown.excludedSundays > 0 ? `${leaveBreakdown.excludedSundays} Sunday${leaveBreakdown.excludedSundays > 1 ? "s" : ""}` : ""}{leaveBreakdown.excludedSundays > 0 && leaveBreakdown.excludedHolidays > 0 ? ", " : ""}{leaveBreakdown.excludedHolidays > 0 ? `${leaveBreakdown.excludedHolidays} holiday${leaveBreakdown.excludedHolidays > 1 ? "s" : ""}` : ""}; Saturdays are working days)
+                          Includes {workingDays} working day{workingDays !== 1 ? "s" : ""}{leaveBreakdown.excludedSundays > 0 ? ` + ${leaveBreakdown.excludedSundays} Sunday${leaveBreakdown.excludedSundays > 1 ? "s" : ""}` : ""}{leaveBreakdown.excludedHolidays > 0 ? ` + ${leaveBreakdown.excludedHolidays} holiday${leaveBreakdown.excludedHolidays > 1 ? "s" : ""}` : ""}
                         </p>
                       )}
                     </div>

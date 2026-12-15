@@ -11,7 +11,7 @@ import { useMyEmployee } from "@/hooks/useMyEmployee";
 import {
   Briefcase, Mail, Phone, CalendarDays, Wallet, Clock,
   User, Award, Activity, FileText, Share2, Printer, Pencil, Plus, Trash2, Check, ChevronsUpDown,
-  Laptop, FileCheck, Network, Cpu, TrendingUp, AlertTriangle, ChevronRight, XCircle, CheckCircle2, Sparkles, UserX, MapPin
+  Laptop, FileCheck, Network, Cpu, TrendingUp, AlertTriangle, ChevronRight, XCircle, CheckCircle2, Sparkles, UserX, MapPin, FileDown
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { InitiateExitDialog } from "@/components/InitiateExitDialog";
 import { enumerateLeaveDates } from "@/lib/leave-utils";
+import { generatePayslipPDF } from "@/lib/payslip";
 
 type Employee360Search = {
   id?: string;
@@ -50,6 +51,7 @@ function Employee360Page() {
   const [isExitDialogOpen, setIsExitDialogOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState("overview");
+  const [selectedPayslip, setSelectedPayslip] = useState<any | null>(null);
 
   useEffect(() => {
     if (search.id && search.id !== selectedEmpId) {
@@ -807,7 +809,12 @@ function Employee360Page() {
                                 <p className="text-xs text-muted-foreground">Net Pay: ₹{ps.net_pay.toLocaleString('en-IN')}</p>
                               </div>
                             </div>
-                            <Button variant="outline" size="sm" className="rounded-xl font-bold gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedPayslip(ps)}
+                              className="rounded-xl font-bold gap-2"
+                            >
                               View <ChevronRight className="size-4" />
                             </Button>
                           </div>
@@ -818,6 +825,72 @@ function Employee360Page() {
                     )}
                   </CardContent>
                 </Card>
+
+                <Dialog open={!!selectedPayslip} onOpenChange={(open) => !open && setSelectedPayslip(null)}>
+                  <DialogContent className="sm:max-w-lg rounded-2xl">
+                    <DialogHeader>
+                      <DialogTitle className="text-xl font-black flex items-center gap-2">
+                        <FileText className="size-5 text-indigo-600" />
+                        Payslip — {selectedPayslip?.payroll_runs ? `${getMonthName(selectedPayslip.payroll_runs.period_month)} ${selectedPayslip.payroll_runs.period_year}` : "Details"}
+                      </DialogTitle>
+                    </DialogHeader>
+                    {selectedPayslip && (
+                      <div className="space-y-4 text-sm py-2">
+                        <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border text-center">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">Working Days</p>
+                            <p className="font-black text-base">{selectedPayslip.working_days ?? 0}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">Paid Days</p>
+                            <p className="font-black text-base text-emerald-600">{selectedPayslip.paid_days ?? 0}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold uppercase text-muted-foreground">Net Pay</p>
+                            <p className="font-black text-base text-indigo-600">₹{Number(selectedPayslip.net_pay || 0).toLocaleString("en-IN")}</p>
+                          </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
+                          <div className="space-y-2 p-3.5 rounded-xl border">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground border-b pb-1.5">Earnings</p>
+                            <div className="flex justify-between"><span>Basic</span><span className="font-bold">₹{Number(selectedPayslip.basic || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>HRA</span><span className="font-bold">₹{Number(selectedPayslip.hra || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>Conveyance</span><span className="font-bold">₹{Number(selectedPayslip.conveyance || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>Medical</span><span className="font-bold">₹{Number(selectedPayslip.medical || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>Special Allow.</span><span className="font-bold">₹{Number(selectedPayslip.special_allowance || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>Bonus</span><span className="font-bold">₹{Number(selectedPayslip.bonus || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between pt-1.5 border-t font-black"><span>Gross Pay</span><span className="text-indigo-600">₹{Number(selectedPayslip.gross || 0).toLocaleString("en-IN")}</span></div>
+                          </div>
+
+                          <div className="space-y-2 p-3.5 rounded-xl border">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground border-b pb-1.5">Deductions</p>
+                            <div className="flex justify-between"><span>PF</span><span className="font-bold">₹{Number(selectedPayslip.pf || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>ESIC</span><span className="font-bold">₹{Number(selectedPayslip.esic || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>PT</span><span className="font-bold">₹{Number(selectedPayslip.pt || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>TDS</span><span className="font-bold">₹{Number(selectedPayslip.tds || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between"><span>Other / LOP</span><span className="font-bold">₹{Number(selectedPayslip.leave_deduction || 0).toLocaleString("en-IN")}</span></div>
+                            <div className="flex justify-between pt-1.5 border-t font-black"><span>Total Deductions</span><span className="text-rose-600">₹{Number(selectedPayslip.total_deductions || 0).toLocaleString("en-IN")}</span></div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <DialogFooter className="gap-2">
+                      <Button variant="outline" onClick={() => setSelectedPayslip(null)}>Close</Button>
+                      {selectedPayslip && employee && (
+                        <Button
+                          onClick={() => {
+                            generatePayslipPDF({ ...selectedPayslip, employees: employee } as never);
+                            toast.success("Payslip PDF downloaded");
+                          }}
+                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2"
+                        >
+                          <FileDown className="size-4" /> Download PDF
+                        </Button>
+                      )}
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
               </TabsContent>
 
               {/* ATTENDANCE TAB */}
