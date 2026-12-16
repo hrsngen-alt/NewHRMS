@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSessionExpiry } from "@/hooks/useSessionExpiry";
@@ -115,24 +115,62 @@ const ROUTE_PERMISSIONS: Record<string, { module: string; action: string; requir
   "/approvals": { module: "Attendance", action: "manage" },
 };
 
+// Persist sidebar UI state across TanStack Router AppShell remounts
+let savedSidebarScrollTop = 0;
+let savedCollapsedGroups: Record<string, boolean> = {};
+
 function NavContent({
   role,
   location,
   onNavClick,
   sidebarCollapsed,
   pendingBadges = { leaves: 0, approvals: 0, expenses: 0 },
+  preserveScroll = false,
 }: {
   role: string | null;
   location: any;
   onNavClick?: () => void;
   sidebarCollapsed?: boolean;
   pendingBadges?: { leaves: number; approvals: number; expenses: number };
+  preserveScroll?: boolean;
 }) {
   const { hasPermission, getScope, isLoading } = usePermissions();
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(() => ({ ...savedCollapsedGroups }));
+  const navScrollRef = useRef<HTMLDivElement>(null);
 
   const toggleGroup = (id: string) => {
-    setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      savedCollapsedGroups = next;
+      return next;
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!preserveScroll || isLoading) return;
+    const container = navScrollRef.current;
+    if (!container) return;
+
+    if (savedSidebarScrollTop > 0) {
+      container.scrollTop = savedSidebarScrollTop;
+    }
+
+    const activeEl = container.querySelector('[data-nav-active="true"]') as HTMLElement | null;
+    if (activeEl) {
+      const containerRect = container.getBoundingClientRect();
+      const itemRect = activeEl.getBoundingClientRect();
+      if (itemRect.top < containerRect.top || itemRect.bottom > containerRect.bottom) {
+        activeEl.scrollIntoView({ block: "nearest" });
+        savedSidebarScrollTop = container.scrollTop;
+      }
+    }
+  }, [preserveScroll, isLoading, location.pathname]);
+
+  const handleLinkClick = () => {
+    if (preserveScroll && navScrollRef.current) {
+      savedSidebarScrollTop = navScrollRef.current.scrollTop;
+    }
+    onNavClick?.();
   };
 
   const isRouteAllowed = (navItem: NavItem) => {
@@ -172,7 +210,15 @@ function NavContent({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto space-y-4 pr-2 -mr-2 custom-scrollbar py-3">
+    <div
+      ref={navScrollRef}
+      onScroll={(e) => {
+        if (preserveScroll) {
+          savedSidebarScrollTop = e.currentTarget.scrollTop;
+        }
+      }}
+      className="flex-1 overflow-y-auto space-y-4 pr-2 -mr-2 custom-scrollbar py-3"
+    >
       {navGroups.map((group) => {
         const visibleItems = group.items.filter((n) => isRouteAllowed(n));
         if (visibleItems.length === 0) return null;
@@ -257,7 +303,8 @@ function NavContent({
                   <Link
                     key={n.to}
                     to={n.to}
-                    onClick={onNavClick}
+                    data-nav-active={active ? "true" : undefined}
+                    onClick={handleLinkClick}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-bold transition-all duration-200 group",
                       sidebarCollapsed ? "justify-center px-2" : "",
@@ -1071,7 +1118,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           <SNLogo className="h-16 w-auto" />
         </Link>
 
-        <NavContent role={role} location={location} sidebarCollapsed={false} pendingBadges={pendingBadges} />
+        <NavContent role={role} location={location} sidebarCollapsed={false} pendingBadges={pendingBadges} preserveScroll />
 
         <div className="space-y-4 border-t border-sidebar-border/50 pt-8 mt-6">
           <Link to="/profile" className="flex items-center gap-3 px-2 group hover:opacity-80 transition-opacity">
