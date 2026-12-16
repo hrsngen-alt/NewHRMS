@@ -33,13 +33,15 @@ function DoctorVisitsPage() {
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('new') === '1') {
-        setIsDialogOpen(true);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') === '1') {
+      setIsDialogOpen(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
+    const handleNewVisit = () => setIsDialogOpen(true);
+    window.addEventListener('hrms:new-doctor-visit', handleNewVisit);
+    return () => window.removeEventListener('hrms:new-doctor-visit', handleNewVisit);
   }, []);
 
   // Fetch Employee ID

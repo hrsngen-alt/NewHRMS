@@ -34,13 +34,15 @@ function LeavesPage() {
   const { myEmployee } = useMyEmployee();
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("apply") === "1") {
-        setOpen(true);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("apply") === "1") {
+      setOpen(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
+    const handleApplyLeave = () => setOpen(true);
+    window.addEventListener("hrms:apply-leave", handleApplyLeave);
+    return () => window.removeEventListener("hrms:apply-leave", handleApplyLeave);
   }, []);
 
   const { data: holidays = [] } = useQuery({

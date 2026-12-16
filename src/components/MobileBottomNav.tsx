@@ -62,28 +62,34 @@ export function MobileBottomNav() {
       desc: "Open instant QR attendance scanner",
       icon: Scan,
       color: "bg-indigo-600 text-white",
-      href: "/dashboard?scan=1",
+      to: "/dashboard",
+      search: { scan: "1" },
+      eventName: "hrms:open-qr-scanner",
     },
     {
       label: "Log Doctor Visit",
       desc: "Capture GPS & check in at clinic",
       icon: Stethoscope,
       color: "bg-sky-600 text-white",
-      href: "/doctor-visits?new=1",
+      to: "/doctor-visits",
+      search: { new: "1" },
+      eventName: "hrms:new-doctor-visit",
     },
     {
       label: "Apply Leave",
       desc: "Submit casual, sick, or planned leave",
       icon: CalendarDays,
       color: "bg-rose-600 text-white",
-      href: "/leaves?apply=1",
+      to: "/leaves",
+      search: { apply: "1" },
+      eventName: "hrms:apply-leave",
     },
     {
       label: "Expense Claim",
       desc: "Submit field travel & outstation bill",
       icon: Receipt,
       color: "bg-emerald-600 text-white",
-      href: "/expenses",
+      to: "/expenses",
     },
   ];
 
@@ -167,8 +173,16 @@ export function MobileBottomNav() {
                 key={qa.label}
                 type="button"
                 onClick={() => {
+                  const alreadyOnPage = location.pathname.startsWith(qa.to);
                   setQuickOpen(false);
-                  navigate({ to: qa.href as any });
+                  if (!alreadyOnPage) {
+                    navigate({ to: qa.to as any, ...(qa.search ? { search: qa.search as any } : {}) });
+                  }
+                  if (qa.eventName) {
+                    setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent(qa.eventName!));
+                    }, 250);
+                  }
                 }}
                 className="flex items-center gap-3.5 p-3.5 rounded-2xl border bg-slate-50/80 dark:bg-slate-900 hover:border-indigo-300 text-left transition-colors"
               >

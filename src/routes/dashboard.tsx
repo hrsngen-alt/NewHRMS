@@ -271,13 +271,15 @@ function Dashboard() {
   const webcamRef = useRef<Webcam>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("scan") === "1") {
-        setIsScannerOpen(true);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("scan") === "1") {
+      setIsScannerOpen(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
+    const handleOpenQr = () => setIsScannerOpen(true);
+    window.addEventListener("hrms:open-qr-scanner", handleOpenQr);
+    return () => window.removeEventListener("hrms:open-qr-scanner", handleOpenQr);
   }, []);
 
   useEffect(() => {
