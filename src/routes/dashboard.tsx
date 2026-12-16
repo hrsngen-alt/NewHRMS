@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyEmployee } from "@/hooks/useMyEmployee";
-import { Users, Clock, CalendarDays, Wallet, Play, Square, ArrowRight, Activity, TrendingUp, TrendingDown, MapPin, Award, Loader2, Plane, ShieldCheck, FileText, Download, LogOut, UserX, Scan, Zap, Megaphone, CheckSquare, Receipt, UserCog } from "lucide-react";
+import { Users, Clock, CalendarDays, Wallet, Play, Square, ArrowRight, Activity, TrendingUp, TrendingDown, MapPin, Award, Loader2, Plane, ShieldCheck, FileText, Download, LogOut, UserX, Scan, Zap, Megaphone, CheckSquare, Receipt, UserCog, Stethoscope } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, AreaChart, Area, CartesianGrid, Cell } from "recharts";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, Suspense, lazy, useRef } from "react";
@@ -28,14 +28,14 @@ function QuickActions({ isAdmin }: { isAdmin: boolean }) {
     ? [
         { to: "/payroll" as const, label: "Run Payroll", icon: Wallet, bg: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40", iconBg: "bg-white dark:bg-indigo-900" },
         { to: "/monthly-attendance" as const, label: "Team Attendance", icon: Clock, bg: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40", iconBg: "bg-white dark:bg-emerald-900" },
-        { to: "/employees" as const, label: "Employees", icon: Users, bg: "bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/40", iconBg: "bg-white dark:bg-sky-900" },
+        { to: "/reports-doctor-visits" as const, label: "Doctor Visits", icon: Stethoscope, bg: "bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/40", iconBg: "bg-white dark:bg-sky-900" },
         { to: "/employee-360" as const, label: "Employee 360", icon: UserCog, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
       ]
     : [
         { to: "/leaves" as const, label: "Request Leave", icon: CalendarDays, bg: "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40", iconBg: "bg-white dark:bg-rose-900" },
         { to: "/payslips" as const, label: "My Payslips", icon: FileText, bg: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40", iconBg: "bg-white dark:bg-indigo-900" },
         { to: "/expenses" as const, label: "Expense Claim", icon: Receipt, bg: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40", iconBg: "bg-white dark:bg-emerald-900" },
-        { to: "/profile" as const, label: "Digital ID", icon: Award, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
+        { to: "/doctor-visits" as const, label: "Doctor Visit", icon: Stethoscope, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
       ];
 
   return (
