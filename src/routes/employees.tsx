@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2, UserX, Mail } from "lucide-react";
+import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2, UserX, Mail, ShieldCheck } from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -31,6 +31,7 @@ function EmployeesPage() {
   const [q, setQ] = useState("");
   const [deptFilter, setDeptFilter] = useState("all");
   const [kycFilter, setKycFilter] = useState<"all" | "incomplete" | "complete">("all");
+  const [readinessFilter, setReadinessFilter] = useState<"all" | "active" | "pending_login" | "missing_email" | "exited">("all");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<any>(null);
@@ -86,7 +87,7 @@ function EmployeesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [q, deptFilter, kycFilter]);
+  }, [q, deptFilter, kycFilter, readinessFilter]);
 
   useEffect(() => {
     if (employees.length > 0 && !open) {
@@ -104,6 +105,18 @@ function EmployeesPage() {
     }
   }, [employees, open]);
 
+  const employeeStats = useMemo(() => {
+    const isExited = (e: any) => ["terminated", "resigned"].includes((e.status || "").toLowerCase());
+    const active = employees.filter((e) => !isExited(e));
+    return {
+      activeCount: active.length,
+      pendingLoginCount: active.filter((e) => !e.user_id).length,
+      missingEmailCount: active.filter((e) => !e.email?.trim()).length,
+      selfieCount: active.filter((e) => !!e.requires_selfie).length,
+      exitedCount: employees.filter((e) => isExited(e)).length,
+    };
+  }, [employees]);
+
   const filtered = employees.filter((e) => {
     const matchesQ = `${e.full_name} ${e.email} ${e.employee_code} ${e.department ?? ""}`.toLowerCase().includes(q.toLowerCase());
     const matchesDept = deptFilter === "all" || normalizeDepartment(e.department) === deptFilter;
@@ -113,6 +126,11 @@ function EmployeesPage() {
       if (kycFilter === "incomplete" && kyc.isComplete) return false;
       if (kycFilter === "complete" && !kyc.isComplete) return false;
     }
+    const exited = ["terminated", "resigned"].includes((e.status || "").toLowerCase());
+    if (readinessFilter === "active" && exited) return false;
+    if (readinessFilter === "exited" && !exited) return false;
+    if (readinessFilter === "pending_login" && (exited || !!e.user_id)) return false;
+    if (readinessFilter === "missing_email" && (exited || !!e.email?.trim())) return false;
     return true;
   });
 
@@ -476,27 +494,38 @@ function EmployeesPage() {
 
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">Employees</h1>
-          <p className="text-sm font-medium text-muted-foreground/60 mt-1">{isLoading ? "Fetching records..." : `Managing ${employees.length} active workforce members`}</p>
-        </div>
-        {isAdmin && (
-          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-            <input type="file" accept=".xlsx, .xls, .csv" className="hidden" ref={fileRef} onChange={handleImport} />
-            <Button variant="outline" className="gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={downloadTemplate} disabled={busy}>
-              <Download className="size-4" /> Template
-            </Button>
-            <Button variant="outline" className="gap-2 border-primary/20 text-primary hover:bg-primary/5" onClick={() => fileRef.current?.click()} disabled={busy}>
-              <Upload className="size-4" /> Import
-            </Button>
+    <div className="space-y-6 animate-in fade-in duration-500">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+              <Users className="size-3.5 text-indigo-300" /> Workforce Directory
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Employees</h1>
+            <p className="text-sm font-medium text-indigo-200/80">
+              {isLoading ? "Fetching records..." : `Managing ${employees.length} workforce records · Login readiness, KYC & lifecycle controls`}
+            </p>
+          </div>
+
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+              <input type="file" accept=".xlsx, .xls, .csv" className="hidden" ref={fileRef} onChange={handleImport} />
+              <Button variant="outline" className="h-10 gap-2 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white rounded-xl font-bold" onClick={downloadTemplate} disabled={busy}>
+                <Download className="size-4" /> Template
+              </Button>
+              <Button variant="outline" className="h-10 gap-2 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white rounded-xl font-bold" onClick={() => fileRef.current?.click()} disabled={busy}>
+                <Upload className="size-4" /> Import
+              </Button>
             
             {selectedIds.size > 0 && (
               <>
                 <Button
                   variant="outline"
-                  className="gap-2 border-emerald-300 text-emerald-700 hover:bg-emerald-50 animate-in zoom-in duration-200"
+                  className="h-10 gap-2 bg-emerald-500/20 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 hover:text-white rounded-xl font-bold animate-in zoom-in duration-200"
                   disabled={busy}
                   onClick={() => {
                     setBulkValue("");
@@ -506,7 +535,7 @@ function EmployeesPage() {
                   <UserCog className="size-4" /> Bulk Edit ({selectedIds.size})
                 </Button>
                 <Button 
-                  className="gap-2 bg-indigo-600 hover:bg-indigo-700 animate-in zoom-in duration-200"
+                  className="h-10 gap-2 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl font-bold animate-in zoom-in duration-200"
                   disabled={busy}
                   onClick={async () => {
                     const pending = employees.filter(e => selectedIds.has(e.id) && !e.user_id);
@@ -644,9 +673,9 @@ function EmployeesPage() {
               </DialogContent>
             </Dialog>
 
-            <Button 
-              variant="outline" 
-              className="gap-2 border-indigo-200 text-indigo-600 hover:bg-indigo-50" 
+            <Button
+              variant="outline"
+              className="h-10 gap-2 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white rounded-xl font-bold"
               disabled={busy || employees.length === 0}
               onClick={async () => {
                 const pending = employees.filter(e => !e.user_id);
@@ -833,7 +862,7 @@ function EmployeesPage() {
             {/* Add/Edit Employee Dialog */}
             <Dialog open={open} onOpenChange={(val) => { setOpen(val); if (!val) setEditingEmployee(null); }}>
               <DialogTrigger asChild>
-                <Button className="gap-2 bg-primary hover:bg-primary-glow" onClick={() => setEditingEmployee(null)}>
+                <Button className="h-10 gap-2 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl font-black shadow-lg shadow-indigo-500/30" onClick={() => setEditingEmployee(null)}>
                   <Plus className="size-4" /> Add Employee
                 </Button>
               </DialogTrigger>
@@ -896,10 +925,104 @@ function EmployeesPage() {
               </DialogContent>
             </Dialog>
           </div>
-        )}
+          )}
+        </div>
+
+        {/* 4 Glass KPI Badges */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => setReadinessFilter(readinessFilter === "active" ? "all" : "active")}
+            className={cn(
+              "text-left rounded-2xl border backdrop-blur-md p-4 transition-all",
+              readinessFilter === "active"
+                ? "bg-indigo-500/25 border-indigo-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Active Staff</span>
+              <Users className="size-4 text-indigo-300" />
+            </div>
+            <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">{employeeStats.activeCount}</p>
+            <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">{departments.length} departments</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setReadinessFilter(readinessFilter === "pending_login" ? "all" : "pending_login")}
+            className={cn(
+              "text-left rounded-2xl border backdrop-blur-md p-4 transition-all",
+              readinessFilter === "pending_login"
+                ? "bg-amber-500/25 border-amber-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Pending Login</span>
+              <Mail className="size-4 text-amber-300" />
+            </div>
+            <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">{employeeStats.pendingLoginCount}</p>
+            <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">{employeeStats.missingEmailCount} missing email</p>
+          </button>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Selfie Auth</span>
+              <ShieldCheck className="size-4 text-emerald-300" />
+            </div>
+            <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">{employeeStats.selfieCount}</p>
+            <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">Live photo punch enabled</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setReadinessFilter(readinessFilter === "exited" ? "all" : "exited")}
+            className={cn(
+              "text-left rounded-2xl border backdrop-blur-md p-4 transition-all",
+              readinessFilter === "exited"
+                ? "bg-rose-500/25 border-rose-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-rose-200">Exited / Left</span>
+              <UserX className="size-4 text-rose-300" />
+            </div>
+            <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">{employeeStats.exitedCount}</p>
+            <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">Resigned &amp; terminated</p>
+          </button>
+        </div>
       </div>
 
-      <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+      {/* Readiness Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { key: "all", label: `All (${employees.length})` },
+          { key: "active", label: `Active (${employeeStats.activeCount})` },
+          { key: "pending_login", label: `Pending Login Setup (${employeeStats.pendingLoginCount})` },
+          { key: "missing_email", label: `Missing Email (${employeeStats.missingEmailCount})` },
+          { key: "exited", label: `Exited (${employeeStats.exitedCount})` },
+        ].map((pill) => (
+          <button
+            key={pill.key}
+            type="button"
+            onClick={() => setReadinessFilter(pill.key as any)}
+            className={cn(
+              "px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all",
+              readinessFilter === pill.key
+                ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                : pill.key === "pending_login" && employeeStats.pendingLoginCount > 0
+                ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100"
+                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50"
+            )}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-card shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b bg-muted/20 px-4 py-1">
           <Search className="size-4 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search employees..." className="border-0 bg-transparent shadow-none flex-1 min-w-[200px]" />

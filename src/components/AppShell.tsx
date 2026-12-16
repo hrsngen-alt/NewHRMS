@@ -217,7 +217,7 @@ function NavContent({
           savedSidebarScrollTop = e.currentTarget.scrollTop;
         }
       }}
-      className="flex-1 overflow-y-auto space-y-4 pr-2 -mr-2 custom-scrollbar py-3"
+      className="flex-1 overflow-y-auto space-y-3 pr-2 -mr-2 custom-scrollbar py-1"
     >
       {navGroups.map((group) => {
         const visibleItems = group.items.filter((n) => isRouteAllowed(n));
@@ -227,7 +227,7 @@ function NavContent({
         const isGroupCollapsed = !sidebarCollapsed && !hasActiveItem && !!collapsedGroups[group.id];
 
         return (
-          <nav key={group.id} className="space-y-1">
+          <nav key={group.id} className="space-y-0.5">
             {!sidebarCollapsed && (
               <button
                 type="button"
@@ -306,7 +306,7 @@ function NavContent({
                     data-nav-active={active ? "true" : undefined}
                     onClick={handleLinkClick}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-bold transition-all duration-200 group",
+                      "flex items-center gap-3 rounded-xl px-3.5 py-1.5 text-sm font-bold transition-all duration-200 group",
                       sidebarCollapsed ? "justify-center px-2" : "",
                       active
                         ? "bg-primary text-white shadow-lg shadow-primary/30"
@@ -1112,15 +1112,15 @@ export function AppShell({ children }: { children?: ReactNode }) {
 
       <aside className={cn(
         "hidden shrink-0 flex-col bg-sidebar border-r border-sidebar-border text-sidebar-foreground md:flex shadow-2xl relative z-10 transition-all duration-300 overflow-hidden",
-        sidebarCollapsed ? "w-0 p-0 border-r-0" : "w-72 p-6"
+        sidebarCollapsed ? "w-0 p-0 border-r-0" : "w-72 p-5"
       )}>
-        <Link to="/dashboard" className="mb-10 flex items-center justify-center px-2 shrink-0">
-          <SNLogo className="h-16 w-auto" />
+        <Link to="/dashboard" className="mb-5 flex items-center justify-center px-2 shrink-0">
+          <SNLogo className="h-12 w-auto" />
         </Link>
 
         <NavContent role={role} location={location} sidebarCollapsed={false} pendingBadges={pendingBadges} preserveScroll />
 
-        <div className="space-y-4 border-t border-sidebar-border/50 pt-8 mt-6">
+        <div className="space-y-3 border-t border-sidebar-border/50 pt-4 mt-4">
           <Link to="/profile" className="flex items-center gap-3 px-2 group hover:opacity-80 transition-opacity">
             <div className="size-10 rounded-full bg-sidebar-accent flex items-center justify-center text-sidebar-accent-foreground font-black border-2 border-primary/20 shadow-inner group-hover:border-primary/50 transition-colors shrink-0">
               {user.email?.charAt(0).toUpperCase()}

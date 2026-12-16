@@ -13,7 +13,7 @@ import { useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyEmployee } from "@/hooks/useMyEmployee";
-import { Plus, Umbrella } from "lucide-react";
+import { Plus, Umbrella, Clock, CheckCircle2, CalendarDays } from "lucide-react";
 
 import { MyLeavesTab } from "@/components/leaves/MyLeavesTab";
 import { TeamApprovalsTab } from "@/components/leaves/TeamApprovalsTab";
@@ -73,6 +73,37 @@ function LeavesPage() {
     enabled: role === "admin",
     queryFn: async () => (await supabase.from("employees").select("id, full_name").eq("status", "active").order("full_name")).data || [],
   });
+
+  const { data: myLeaves = [] } = useQuery({
+    queryKey: ["my-leaves", myEmployee?.id],
+    enabled: !!myEmployee?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("leaves" as any)
+        .select("*")
+        .eq("employee_id", myEmployee!.id)
+        .order("created_at", { ascending: false });
+      if (error) return [];
+      return (data as any[]) || [];
+    },
+  });
+
+  const { data: myBalances = [] } = useQuery({
+    queryKey: ["my-leave-balances", myEmployee?.id],
+    enabled: !!myEmployee?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("leave_balances" as any)
+        .select("*, leave_types!inner(name, is_paid)")
+        .eq("employee_id", myEmployee!.id)
+        .eq("year", new Date().getFullYear());
+      if (error) return [];
+      return (data as any[]) || [];
+    },
+  });
+
+  const pendingLeaveCount = useMemo(
+    () => myLeaves.filter((l: any) => (l.status || "").toLowerCase() === "pending").length,
+    [myLeaves]
+  );
 
   const { data: leaveTypes = [] } = useQuery({
     queryKey: ["leave-types-active"],
@@ -165,27 +196,23 @@ function LeavesPage() {
   };
 
   return (
-    <div className="space-y-0 animate-in fade-in duration-500 pb-20">
+    <div className="space-y-6 animate-in fade-in duration-500 pb-20">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
-      {/* ── Hero Header Banner ── */}
-      <div className="relative overflow-hidden rounded-2xl md:rounded-3xl bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-indigo-950 dark:to-slate-900 border border-indigo-100 dark:border-transparent shadow-sm dark:shadow-none mb-6 md:mb-8">
-        {/* Decorative glow blobs - only visible in dark mode */}
-        <div className="absolute -top-16 -left-16 size-56 rounded-full bg-indigo-600/20 blur-3xl pointer-events-none dark:opacity-100 opacity-0" />
-        <div className="absolute -bottom-10 right-0 size-72 rounded-full bg-violet-600/10 blur-3xl pointer-events-none dark:opacity-100 opacity-0" />
-
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-6 md:px-10 md:py-8">
-          <div className="flex items-start gap-4">
-            <div className="size-11 rounded-xl bg-indigo-100 dark:bg-indigo-600/20 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center shrink-0 mt-0.5">
-              <Umbrella className="size-5 text-indigo-600 dark:text-indigo-400" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+              <Umbrella className="size-3.5 text-indigo-300" /> Leave &amp; Time Off
             </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
-                Leave Management
-              </h1>
-              <p className="text-sm font-medium text-slate-500 dark:text-indigo-300/70 mt-1">
-                Manage balances, approvals, and configurations.
-              </p>
-            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
+              Leave Management
+            </h1>
+            <p className="text-sm font-medium text-indigo-200/80">
+              Track live leave balances, submit requests, and manage team approvals.
+            </p>
           </div>
 
           {myEmployee && (
@@ -200,7 +227,7 @@ function LeavesPage() {
               }}
             >
               <DialogTrigger asChild>
-                <Button className="shrink-0 h-10 md:h-11 rounded-xl gap-2 font-bold px-5 md:px-6 bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-200 dark:shadow-indigo-900/50 border border-indigo-500/50 transition-all hover:scale-[1.02] active:scale-[0.98]">
+                <Button className="shrink-0 h-11 rounded-xl gap-2 font-black px-5 bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-[1.02] active:scale-[0.98]">
                   <Plus className="size-4" /> Request Leave
                 </Button>
               </DialogTrigger>
@@ -277,6 +304,56 @@ function LeavesPage() {
                 </form>
               </DialogContent>
             </Dialog>
+          )}
+        </div>
+
+        {/* 4 Glass KPI Badges (Live Leave Balances & Requests) */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          {myBalances.slice(0, 3).map((b: any) => (
+            <div key={b.id} className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">
+                  {b.leave_types?.name || b.leave_type_code}
+                </span>
+                <CalendarDays className="size-4 text-indigo-300" />
+              </div>
+              <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">
+                {b.balance} <span className="text-xs font-semibold text-indigo-200">left</span>
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">
+                {b.used} used of {b.total_allocated} allocated
+              </p>
+            </div>
+          ))}
+          {myBalances.length === 0 && (
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Leave Year</span>
+                <CalendarDays className="size-4 text-indigo-300" />
+              </div>
+              <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">{new Date().getFullYear()}</p>
+              <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">No allocations yet</p>
+            </div>
+          )}
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">My Requests</span>
+              <Clock className="size-4 text-amber-300" />
+            </div>
+            <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">{pendingLeaveCount} <span className="text-xs font-semibold text-indigo-200">pending</span></p>
+            <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">{myLeaves.length} total submitted</p>
+          </div>
+          {myBalances.length < 2 && (
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Approved Leaves</span>
+                <CheckCircle2 className="size-4 text-emerald-300" />
+              </div>
+              <p className="text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">
+                {myLeaves.filter((l: any) => (l.status || "").toLowerCase() === "approved").length}
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/75 mt-0.5">Approved this year</p>
+            </div>
           )}
         </div>
       </div>

@@ -274,11 +274,20 @@ function ResignationPage() {
   const departments = Array.from(new Set(resignations.map((r: any) => r.employees?.department).filter(Boolean))).sort();
 
   return (
-    <div className="max-w-6xl mx-auto space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">Offboarding</h1>
-          <p className="text-sm font-medium text-muted-foreground/60 mt-1">Manage employee resignations and company-initiated terminations.</p>
+    <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+              <LogOut className="size-3.5 text-indigo-300" /> Lifecycle &amp; Exit Workflow
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Offboarding</h1>
+            <p className="text-sm font-medium text-indigo-200/80">Manage employee resignations, notice periods, and company-initiated exits.</p>
+          </div>
         </div>
       </div>
 

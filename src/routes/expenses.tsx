@@ -1016,78 +1016,173 @@ function ExpensesPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16">
-      {/* Header Banner - Daylight / Clean Theme */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 bg-white dark:bg-slate-900 p-5 sm:p-7 md:p-8 rounded-3xl sm:rounded-[2.5rem] text-foreground shadow-card border-2 border-primary/10 relative overflow-hidden transition-colors">
-        <div className="absolute right-0 top-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col gap-2">
-          <div className="flex items-center gap-3 sm:gap-3.5">
-            <div className="size-11 sm:size-12 rounded-2xl bg-primary/10 dark:bg-primary/20 border border-primary/20 flex items-center justify-center text-primary shadow-sm shrink-0">
-              <IndianRupee className="size-5 sm:size-6 text-primary" />
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+                <IndianRupee className="size-3.5 text-indigo-300" /> Field Claims &amp; Reimbursements
+              </span>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-black text-[10px] uppercase tracking-wider">
+                Automated DA
+              </span>
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl sm:text-3xl md:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-                  {isAuthorized ? "Travel & DA Expense Automation Hub" : isManager ? "Team Travel & Expense Hub" : "My Travel & Expense Hub"}
-                </h1>
-                <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/70 font-black text-[10px] uppercase tracking-wider px-2.5 py-0.5 shadow-none">
-                  Automated DA
-                </Badge>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
+              {isAuthorized ? "Travel & DA Expense Automation Hub" : isManager ? "Team Travel & Expense Hub" : "My Travel & Expense Hub"}
+            </h1>
+            <p className="text-indigo-200/80 text-xs sm:text-sm font-medium">
+              {isAuthorized
+                ? "Designation-wise daily allowances, 20-day batch sheets & comprehensive audit workflows."
+                : "Submit your 20-day travel batches, track daily DA eligibility, and upload supporting bills."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            {isAdmin && (
+              <div className="flex items-center bg-white/10 border border-white/15 p-1 rounded-xl text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("admin")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg transition-all",
+                    viewMode === "admin"
+                      ? "bg-white text-slate-900 shadow-sm font-black"
+                      : "text-indigo-200 hover:text-white"
+                  )}
+                >
+                  Admin Hub
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("employee")}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg transition-all",
+                    viewMode === "employee"
+                      ? "bg-emerald-500 text-white shadow-sm font-black"
+                      : "text-indigo-200 hover:text-white"
+                  )}
+                >
+                  My Employee View
+                </button>
               </div>
-              <p className="text-muted-foreground text-xs sm:text-sm font-medium mt-1">
-                {isAuthorized
-                  ? "Designation-wise daily allowances, 20-day batch sheets & comprehensive audit workflows."
-                  : "Submit your 20-day travel batches, track daily DA eligibility, and upload supporting bills."}
-              </p>
-            </div>
+            )}
+
+            <Button
+              onClick={() => setIsCreateBatchOpen(true)}
+              className="h-11 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black gap-2 shadow-lg shadow-emerald-500/25 text-xs sm:text-sm flex-1 sm:flex-initial"
+            >
+              <Plus className="size-4" /> New 20-Day Batch Claim
+            </Button>
+            {isAuthorized && (
+              <Button
+                variant="outline"
+                onClick={() => exportMasterToExcel(masterList)}
+                className="h-11 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white font-bold gap-2 text-xs sm:text-sm flex-1 sm:flex-initial"
+              >
+                <FileSpreadsheet className="size-4 text-emerald-300" /> Export Master (.xlsx)
+              </Button>
+            )}
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto">
-          {isAdmin && (
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl border border-border text-xs font-bold shadow-inner">
-              <button
-                type="button"
-                onClick={() => setViewMode("admin")}
-                className={cn(
-                  "px-3.5 py-1.5 rounded-xl transition-all",
-                  viewMode === "admin"
-                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-black"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                Admin Hub
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("employee")}
-                className={cn(
-                  "px-3.5 py-1.5 rounded-xl transition-all",
-                  viewMode === "employee"
-                    ? "bg-emerald-600 text-white shadow-sm font-black"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                My Employee View
-              </button>
+        {/* 5 Glass KPI Badges inside Hero */}
+        <div className="relative z-10 grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-5 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200 truncate">
+                {isAuthorized ? "Claim Volume" : isManager ? "Team Claims" : "My Claims"}
+              </span>
+              <Wallet className="size-4 text-indigo-300 shrink-0" />
             </div>
-          )}
+            <p className="text-xl sm:text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">
+              ₹{batchAggregates.totalClaimVolume.toLocaleString("en-IN")}
+            </p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">{accessibleBatches.length} submitted batches</p>
+          </div>
 
-          <Button
-            onClick={() => setIsCreateBatchOpen(true)}
-            className="h-11 sm:h-12 px-5 sm:px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black gap-2 shadow-lg shadow-emerald-600/20 hover:scale-105 transition-all text-xs sm:text-sm w-full sm:w-auto"
-          >
-            <Plus className="size-4 sm:size-5" /> New 20-Day Batch Claim
-          </Button>
-          {isAuthorized && (
-            <Button
-              variant="outline"
-              onClick={() => exportMasterToExcel(masterList)}
-              className="h-11 sm:h-12 px-4 sm:px-5 rounded-2xl bg-white dark:bg-slate-800 hover:bg-muted text-foreground border-2 border-border font-bold gap-2 text-xs sm:text-sm shadow-sm w-full sm:w-auto"
-            >
-              <FileSpreadsheet className="size-4 text-emerald-600" /> Export Master (.xlsx)
-            </Button>
-          )}
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200 truncate">
+                {isAuthorized ? "Eligible DA" : "My Eligible DA"}
+              </span>
+              <CheckCircle2 className="size-4 text-emerald-300 shrink-0" />
+            </div>
+            <p className="text-xl sm:text-2xl font-black tracking-tight text-emerald-300 mt-1.5 tabular-nums">
+              ₹{batchAggregates.totalEligibleDA.toLocaleString("en-IN")}
+            </p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">
+              {isAuthorized ? "Rule A & B automated" : "Calculated daily allowance"}
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200 truncate">
+                Outstation Exp
+              </span>
+              <Plane className="size-4 text-sky-300 shrink-0" />
+            </div>
+            <p className="text-xl sm:text-2xl font-black tracking-tight text-white mt-1.5 tabular-nums">
+              ₹{batchAggregates.totalOtherExpenses.toLocaleString("en-IN")}
+            </p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Air, Rail, Fuel &amp; Hotel</p>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200 truncate">
+                Missing Bills
+              </span>
+              <AlertTriangle className="size-4 text-amber-300 shrink-0" />
+            </div>
+            <p className={cn("text-xl sm:text-2xl font-black tracking-tight mt-1.5 tabular-nums", batchAggregates.totalMissingBills > 0 ? "text-amber-300" : "text-white")}>
+              {batchAggregates.totalMissingBills}
+            </p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Requires remarks check</p>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 col-span-2 md:col-span-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200 truncate">
+                {(isAuthorized || isManager) ? "Approvals Queue" : "Claim Status"}
+              </span>
+              <Clock className="size-4 text-indigo-300 shrink-0" />
+            </div>
+            {(isAuthorized || isManager) ? (
+              <div className="flex items-center gap-2 mt-2">
+                <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-amber-500/25 text-amber-200 border border-amber-400/30">
+                  RM: {batchAggregates.pendingRM}
+                </span>
+                <span className="text-xs font-black px-2 py-0.5 rounded-lg bg-sky-500/25 text-sky-200 border border-sky-400/30">
+                  HR: {batchAggregates.pendingHR}
+                </span>
+              </div>
+            ) : (
+              <div className="mt-2">
+                {batchAggregates.pendingRM > 0 ? (
+                  <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-amber-500/25 text-amber-200 border border-amber-400/30 inline-block">
+                    RM Review ({batchAggregates.pendingRM})
+                  </span>
+                ) : batchAggregates.pendingHR > 0 ? (
+                  <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-sky-500/25 text-sky-200 border border-sky-400/30 inline-block">
+                    HR Review ({batchAggregates.pendingHR})
+                  </span>
+                ) : (
+                  <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-emerald-500/25 text-emerald-200 border border-emerald-400/30 inline-block">
+                    Up-to-Date
+                  </span>
+                )}
+              </div>
+            )}
+            <p className="text-[11px] text-indigo-200/75 mt-1">
+              {(isAuthorized || isManager) ? "Multi-stage review" : "Current workflow"}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -1122,88 +1217,6 @@ function ExpensesPage() {
           </div>
         </div>
       )}
-
-      {/* Primary KPI Ribbon - Strict Role Scoping */}
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
-        <Card className="p-5 rounded-3xl border-2 border-primary/5 bg-card shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <Wallet className="size-3.5 text-indigo-500" /> {isAuthorized ? "Total Claim Volume" : isManager ? "Team & Own Claims" : "My Total Claims"}
-          </p>
-          <p className="text-2xl font-black mt-2 text-foreground">₹{batchAggregates.totalClaimVolume.toLocaleString("en-IN")}</p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">
-            {accessibleBatches.length} {isAuthorized ? "submitted batches" : "batches submitted"}
-          </p>
-        </Card>
-
-        <Card className="p-5 rounded-3xl border-2 border-primary/5 bg-card shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <CheckCircle2 className="size-3.5 text-emerald-500" /> {isAuthorized ? "Eligible Daily DA" : isManager ? "Team Eligible DA" : "My Eligible DA"}
-          </p>
-          <p className="text-2xl font-black mt-2 text-emerald-600 dark:text-emerald-400">
-            ₹{batchAggregates.totalEligibleDA.toLocaleString("en-IN")}
-          </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">
-            {isAuthorized ? "Rule A & B automated allowance" : "Calculated daily allowance"}
-          </p>
-        </Card>
-
-        <Card className="p-5 rounded-3xl border-2 border-primary/5 bg-card shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <Plane className="size-3.5 text-blue-500" /> {isAuthorized ? "Outstation Travel & Hotel" : isManager ? "Team Outstation Expenses" : "My Outstation Expenses"}
-          </p>
-          <p className="text-2xl font-black mt-2 text-foreground">
-            ₹{batchAggregates.totalOtherExpenses.toLocaleString("en-IN")}
-          </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">Air, Rail, Fuel, Hotel & Food</p>
-        </Card>
-
-        <Card className="p-5 rounded-3xl border-2 border-primary/5 bg-card shadow-sm hover:shadow-md transition-all">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <AlertTriangle className="size-3.5 text-amber-500" /> {isAuthorized ? "Missing Bills" : isManager ? "Team Missing Bills" : "My Missing Bills"}
-          </p>
-          <p className={cn("text-2xl font-black mt-2", batchAggregates.totalMissingBills > 0 ? "text-amber-600" : "text-foreground")}>
-            {batchAggregates.totalMissingBills}
-          </p>
-          <p className="text-[10px] text-muted-foreground/60 mt-1">
-            {isAuthorized ? "Subject to remarks approval" : "Requires remarks explanation"}
-          </p>
-        </Card>
-
-        <Card className="p-5 rounded-3xl border-2 border-primary/5 bg-card shadow-sm hover:shadow-md transition-all col-span-2 md:col-span-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <Clock className="size-3.5 text-indigo-500" /> {(isAuthorized || isManager) ? "Approvals Pending" : "Claim Status"}
-          </p>
-          {(isAuthorized || isManager) ? (
-            <div className="flex items-center gap-2 mt-2">
-              <span className="text-sm font-black px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800">
-                RM: {batchAggregates.pendingRM}
-              </span>
-              <span className="text-sm font-black px-2 py-0.5 rounded-lg bg-blue-100 text-blue-800">
-                HR: {batchAggregates.pendingHR}
-              </span>
-            </div>
-          ) : (
-            <div className="mt-2">
-              {batchAggregates.pendingRM > 0 ? (
-                <span className="text-sm font-black px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 inline-block">
-                  Under RM Review ({batchAggregates.pendingRM})
-                </span>
-              ) : batchAggregates.pendingHR > 0 ? (
-                <span className="text-sm font-black px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 inline-block">
-                  Under HR Review ({batchAggregates.pendingHR})
-                </span>
-              ) : (
-                <span className="text-sm font-black px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 inline-block">
-                  Up-to-Date
-                </span>
-              )}
-            </div>
-          )}
-          <p className="text-[10px] text-muted-foreground/60 mt-1">
-            {(isAuthorized || isManager) ? "Multi-stage review queue" : "Current submission workflow"}
-          </p>
-        </Card>
-      </div>
 
       {/* Tabs Navigation - Strict RBAC */}
       <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-6">

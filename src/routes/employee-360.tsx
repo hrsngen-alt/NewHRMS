@@ -337,116 +337,143 @@ function Employee360Page() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-black tracking-tight text-foreground flex items-center gap-3">
-            <Activity className="size-8 text-indigo-600" /> Employee 360° Profile
-          </h1>
-          <p className="text-muted-foreground mt-1 font-medium">Complete overview of employee lifecycle, performance, and data.</p>
-        </div>
+    <div className="space-y-6 animate-in fade-in duration-500 pb-20">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {isAdmin && (
-            <Popover open={isEmpComboboxOpen} onOpenChange={setIsEmpComboboxOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={isEmpComboboxOpen}
-                  className="w-full md:w-[300px] h-12 rounded-xl justify-between border-2 bg-white dark:bg-slate-900 shadow-sm"
-                >
-                  {selectedEmpId
-                    ? employees.find((emp: any) => emp.id === selectedEmpId)?.full_name || employee?.full_name || "Search employee..."
-                    : "Search employee..."}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[300px] p-0" side="bottom" align="end" avoidCollisions={true}>
-                <Command>
-                  <CommandInput placeholder="Search by name or emp code..." />
-                  <CommandList>
-                    <CommandEmpty>No employee found.</CommandEmpty>
-                    <CommandGroup>
-                      {employees.map((emp: any) => (
-                        <CommandItem
-                          key={emp.id}
-                          value={`${emp.full_name} ${emp.employee_code}`}
-                          onSelect={() => {
-                            setSelectedEmpId(emp.id === selectedEmpId ? "" : emp.id)
-                            setIsEmpComboboxOpen(false)
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              "mr-2 h-4 w-4",
-                              selectedEmpId === emp.id ? "opacity-100" : "opacity-0"
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+                <Activity className="size-3.5 text-indigo-300" /> 360° Lifecycle Profile
+              </span>
+              {employee && (
+                <span className={cn(
+                  "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                  ["terminated", "resigned"].includes((employee.status || "").toLowerCase())
+                    ? "bg-rose-500/20 text-rose-200 border-rose-400/30"
+                    : "bg-emerald-500/20 text-emerald-200 border-emerald-400/30"
+                )}>
+                  {employee.status || "Active"}
+                </span>
+              )}
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
+              {employee ? `${employee.full_name} — 360° Profile` : "Employee 360° Profile"}
+            </h1>
+            <p className="text-sm font-medium text-indigo-200/80">
+              {employee
+                ? `${employee.employee_code} · ${employee.department || "Staff"} · ${employee.designation || "Employee"}`
+                : "Complete overview of employee lifecycle, attendance, compensation, and documents."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            {isAdmin && (
+              <Popover open={isEmpComboboxOpen} onOpenChange={setIsEmpComboboxOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={isEmpComboboxOpen}
+                    className="w-full sm:w-[270px] h-11 rounded-xl justify-between border-white/20 bg-white/10 hover:bg-white/20 text-white hover:text-white font-semibold"
+                  >
+                    <span className="truncate">
+                      {selectedEmpId
+                        ? employees.find((emp: any) => emp.id === selectedEmpId)?.full_name || employee?.full_name || "Search employee..."
+                        : "Search employee..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-70" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[300px] p-0" side="bottom" align="end" avoidCollisions={true}>
+                  <Command>
+                    <CommandInput placeholder="Search by name or emp code..." />
+                    <CommandList>
+                      <CommandEmpty>No employee found.</CommandEmpty>
+                      <CommandGroup>
+                        {employees.map((emp: any) => (
+                          <CommandItem
+                            key={emp.id}
+                            value={`${emp.full_name} ${emp.employee_code}`}
+                            onSelect={() => {
+                              setSelectedEmpId(emp.id === selectedEmpId ? "" : emp.id)
+                              setIsEmpComboboxOpen(false)
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4",
+                                selectedEmpId === emp.id ? "opacity-100" : "opacity-0"
+                              )}
+                            />
+                            <span className="truncate">{emp.full_name}</span>
+                            <span className="text-muted-foreground text-xs ml-2">({emp.employee_code})</span>
+                            {["terminated", "resigned"].includes((emp.status || "").toLowerCase()) && (
+                              <span className="ml-auto text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                {emp.status}
+                              </span>
                             )}
-                          />
-                          <span className="truncate">{emp.full_name}</span>
-                          <span className="text-muted-foreground text-xs ml-2">({emp.employee_code})</span>
-                          {["terminated", "resigned"].includes((emp.status || "").toLowerCase()) && (
-                            <span className="ml-auto text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                              {emp.status}
-                            </span>
-                          )}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          )}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            )}
 
-          {isAdmin && selectedEmpId && (
-            <Button variant="outline" className="h-12 rounded-xl gap-2 font-bold text-indigo-600 border-indigo-200 dark:border-indigo-900 hover:bg-indigo-50 dark:hover:bg-indigo-900/30" asChild>
-              <a href={`/employees?edit=${selectedEmpId}`}>
-                <Pencil className="size-4" /> Edit Profile
-              </a>
-            </Button>
-          )}
-
-          {role === "admin" && employee && !["terminated", "resigned"].includes((employee.status || "").toLowerCase()) && (
-            <>
-              <Button
-                variant="destructive"
-                className="h-12 rounded-xl gap-2 font-bold"
-                onClick={() => setIsExitDialogOpen(true)}
-              >
-                <UserX className="size-4" /> Initiate Exit
+            {isAdmin && selectedEmpId && (
+              <Button variant="outline" className="h-11 rounded-xl gap-2 font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white" asChild>
+                <a href={`/employees?edit=${selectedEmpId}`}>
+                  <Pencil className="size-4" /> Edit Profile
+                </a>
               </Button>
-              <InitiateExitDialog
-                employee={employee}
-                open={isExitDialogOpen}
-                onOpenChange={setIsExitDialogOpen}
-              />
-            </>
-          )}
+            )}
 
-          <Button onClick={() => window.print()} variant="outline" size="icon" className="h-12 w-12 rounded-xl shrink-0" title="Print Profile" disabled={!selectedEmpId}>
-            <Printer className="size-5" />
-          </Button>
-          <Button
-            onClick={() => {
-              if (navigator.share) {
-                navigator.share({
-                  title: `Employee 360: ${employee?.full_name || 'Profile'}`,
-                  url: window.location.href
-                }).catch(console.error);
-              } else {
-                navigator.clipboard.writeText(window.location.href);
-                toast.success("Profile URL copied to clipboard!");
-              }
-            }}
-            variant="default"
-            size="icon"
-            className="h-12 w-12 rounded-xl shrink-0 bg-indigo-600 hover:bg-indigo-700"
-            title="Share"
-            disabled={!selectedEmpId}
-          >
-            <Share2 className="size-5" />
-          </Button>
+            {role === "admin" && employee && !["terminated", "resigned"].includes((employee.status || "").toLowerCase()) && (
+              <>
+                <Button
+                  variant="destructive"
+                  className="h-11 rounded-xl gap-2 font-bold bg-rose-600 hover:bg-rose-700"
+                  onClick={() => setIsExitDialogOpen(true)}
+                >
+                  <UserX className="size-4" /> Initiate Exit
+                </Button>
+                <InitiateExitDialog
+                  employee={employee}
+                  open={isExitDialogOpen}
+                  onOpenChange={setIsExitDialogOpen}
+                />
+              </>
+            )}
+
+            <Button onClick={() => window.print()} variant="outline" size="icon" className="h-11 w-11 rounded-xl shrink-0 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white" title="Print Profile" disabled={!selectedEmpId}>
+              <Printer className="size-5" />
+            </Button>
+            <Button
+              onClick={() => {
+                if (navigator.share) {
+                  navigator.share({
+                    title: `Employee 360: ${employee?.full_name || 'Profile'}`,
+                    url: window.location.href
+                  }).catch(console.error);
+                } else {
+                  navigator.clipboard.writeText(window.location.href);
+                  toast.success("Profile URL copied to clipboard!");
+                }
+              }}
+              variant="default"
+              size="icon"
+              className="h-11 w-11 rounded-xl shrink-0 bg-indigo-500 hover:bg-indigo-400 text-white"
+              title="Share"
+              disabled={!selectedEmpId}
+            >
+              <Share2 className="size-5" />
+            </Button>
+          </div>
         </div>
       </div>
 

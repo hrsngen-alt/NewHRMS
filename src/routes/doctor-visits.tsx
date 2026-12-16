@@ -300,23 +300,39 @@ function DoctorVisitsPage() {
   }, [visits]);
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
-      <Button variant="ghost" className="gap-2 -ml-3 text-muted-foreground hover:text-foreground" onClick={() => window.history.back()}>
-        <ArrowLeft className="size-4" /> Back
-      </Button>
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">Doctor Visits</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Track and manage your field visits</p>
-        </div>
-        
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="w-full sm:w-auto font-bold shadow-lg shadow-primary/20 gap-2">
-              <MapPin className="size-4" />
-              New Visit Check-In
-            </Button>
-          </DialogTrigger>
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => window.history.back()}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-indigo-100 transition-colors"
+              >
+                <ArrowLeft className="size-3.5" /> Back
+              </button>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+                <MapPin className="size-3.5" /> GPS Field Tracking
+              </span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Doctor Visits</h1>
+            <p className="text-sm text-indigo-200/80 font-medium">
+              Check in at hospitals &amp; clinics with live GPS coordinates and view today&apos;s route.
+            </p>
+          </div>
+
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="w-full sm:w-auto h-11 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black shadow-lg shadow-emerald-500/25 gap-2">
+                <MapPin className="size-4" />
+                New Visit Check-In
+              </Button>
+            </DialogTrigger>
           <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>New Doctor Visit</DialogTitle>
@@ -408,6 +424,43 @@ function DoctorVisitsPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
+
+        {/* 4 Glass KPI Badges */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Today&apos;s Visits</span>
+              <RouteIcon className="size-4 text-indigo-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{todaysVisits.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">{todayYmd}</p>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Active Check-Ins</span>
+              <Clock className="size-4 text-emerald-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{activeVisits.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">{activeVisits.length > 0 ? 'Tap card below to check out' : 'No active visit'}</p>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200">Completed</span>
+              <CheckCircle className="size-4 text-sky-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{completedVisits.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Total logged history</p>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Recent Doctors</span>
+              <Sparkles className="size-4 text-amber-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{recentDoctorPresets.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">1-tap repeat presets ready</p>
+          </div>
+        </div>
       </div>
 
       {todaysVisits.length > 0 && (

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { Check, X, Clock, ShieldCheck, Search } from 'lucide-react';
+import { Check, X, Clock, ShieldCheck, Search, CheckCircle2, XCircle, ListFilter } from 'lucide-react';
 import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -31,6 +31,7 @@ function ApprovalsPage() {
   const [department, setDepartment] = useState("all");
   const [month, setMonth] = useState("all");
   const [date, setDate] = useState("");
+  const [activeQueue, setActiveQueue] = useState<"pending" | "approved" | "rejected" | "all">("pending");
 
   const isManagerOrAdmin = role === 'admin' || role === 'manager' || role === 'hr';
 
@@ -139,18 +140,128 @@ function ApprovalsPage() {
   });
 
   const pendingRequests = filteredRequests.filter((r: any) => r.status === 'Pending');
-  const pastRequests = filteredRequests.filter((r: any) => r.status !== 'Pending');
+  const approvedRequests = filteredRequests.filter((r: any) => r.status === 'Approved');
+  const rejectedRequests = filteredRequests.filter((r: any) => r.status === 'Rejected');
+  const pastRequests = filteredRequests.filter((r: any) =>
+    activeQueue === 'approved' ? r.status === 'Approved'
+    : activeQueue === 'rejected' ? r.status === 'Rejected'
+    : r.status !== 'Pending'
+  );
 
   return (
-    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b pb-6 border-slate-100 dark:border-slate-800">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-3">
-            <ShieldCheck className="size-8 text-indigo-500" />
-            Attendance Approvals
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Review and manage manual check-in/check-out requests.</p>
+    <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-500">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+              <ShieldCheck className="size-3.5 text-indigo-300" /> Manual Punch Verification
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
+              Attendance Approvals
+            </h1>
+            <p className="text-sm font-medium text-indigo-200/80">
+              Review, approve, or reject employee manual check-in and check-out requests.
+            </p>
+          </div>
         </div>
+
+        {/* 4 Glass KPI Badges */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          <button
+            type="button"
+            onClick={() => setActiveQueue("pending")}
+            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
+              activeQueue === "pending"
+                ? "bg-amber-500/25 border-amber-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Pending Queue</span>
+              <Clock className="size-4 text-amber-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{pendingRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Awaiting your review</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveQueue("approved")}
+            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
+              activeQueue === "approved"
+                ? "bg-emerald-500/25 border-emerald-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Approved</span>
+              <CheckCircle2 className="size-4 text-emerald-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{approvedRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Click to filter approved</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveQueue("rejected")}
+            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
+              activeQueue === "rejected"
+                ? "bg-rose-500/25 border-rose-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-rose-200">Rejected</span>
+              <XCircle className="size-4 text-rose-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{rejectedRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Click to filter rejected</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveQueue("all")}
+            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
+              activeQueue === "all"
+                ? "bg-indigo-500/25 border-indigo-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Total Logs</span>
+              <ListFilter className="size-4 text-indigo-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{filteredRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Filtered across criteria</p>
+          </button>
+        </div>
+      </div>
+
+      {/* Queue Switcher Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { id: "pending", label: `Pending (${pendingRequests.length})` },
+          { id: "approved", label: `Approved (${approvedRequests.length})` },
+          { id: "rejected", label: `Rejected (${rejectedRequests.length})` },
+          { id: "all", label: `All History (${filteredRequests.length - pendingRequests.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveQueue(tab.id as any)}
+            className={`px-4 py-1.5 rounded-full text-xs font-bold border transition-all ${
+              activeQueue === tab.id
+                ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-50"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
@@ -203,6 +314,7 @@ function ApprovalsPage() {
       </div>
 
       <div className="space-y-6">
+        {activeQueue === "pending" && (
         <div>
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
             <Clock className="size-5 text-amber-500" /> Pending Requests
@@ -309,9 +421,14 @@ function ApprovalsPage() {
             </div>
           </div>
         </div>
+        )}
 
-        <div className="pt-8">
-          <h2 className="text-xl font-bold mb-4">Past Requests</h2>
+        {activeQueue !== "pending" && (
+        <div>
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+            {activeQueue === "approved" ? "Approved Requests" : activeQueue === "rejected" ? "Rejected Requests" : "All Past Requests"}
+            <span className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-full text-xs">{pastRequests.length}</span>
+          </h2>
           <div className="rounded-2xl border bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
             <div className="hidden md:block overflow-x-auto">
               <Table>
@@ -392,6 +509,7 @@ function ApprovalsPage() {
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

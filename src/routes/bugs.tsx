@@ -82,30 +82,56 @@ function BugsDashboard() {
   const openBugs = bugs.filter((b: any) => !['Resolved', 'Closed', 'Rejected'].includes(b.status)).length;
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">Bug Management</h1>
-          <p className="text-sm font-medium text-muted-foreground mt-1">Triage, assign, and resolve user-reported issues.</p>
-        </div>
-      </div>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-6 rounded-3xl bg-blue-50 border border-blue-100 dark:bg-blue-900/20 dark:border-blue-900">
-          <p className="text-[10px] font-black uppercase tracking-widest text-blue-600 mb-2">Total Reports</p>
-          <p className="text-4xl font-black text-slate-900 dark:text-white">{bugs.length}</p>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+              <Bug className="size-3.5 text-indigo-300" /> Issue Triage &amp; Engineering
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Bug Management</h1>
+            <p className="text-sm font-medium text-indigo-200/80">Triage, assign, and resolve user-reported issues across the platform.</p>
+          </div>
         </div>
-        <div className="p-6 rounded-3xl bg-purple-50 border border-purple-100 dark:bg-purple-900/20 dark:border-purple-900">
-          <p className="text-[10px] font-black uppercase tracking-widest text-purple-600 mb-2">Open Issues</p>
-          <p className="text-4xl font-black text-slate-900 dark:text-white">{openBugs}</p>
-        </div>
-        <div className="p-6 rounded-3xl bg-red-50 border border-red-100 dark:bg-red-900/20 dark:border-red-900">
-          <p className="text-[10px] font-black uppercase tracking-widest text-red-600 mb-2">Critical Priority</p>
-          <p className="text-4xl font-black text-slate-900 dark:text-white">{criticalBugs}</p>
-        </div>
-        <div className="p-6 rounded-3xl bg-emerald-50 border border-emerald-100 dark:bg-emerald-900/20 dark:border-emerald-900">
-          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 mb-2">Reported Today</p>
-          <p className="text-4xl font-black text-slate-900 dark:text-white">{todayBugs}</p>
+
+        {/* 4 Glass KPI Badges */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Total Reports</span>
+              <Bug className="size-4 text-indigo-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{bugs.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">All submitted tickets</p>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-purple-200">Open Issues</span>
+              <Clock className="size-4 text-purple-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{openBugs}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Active triage backlog</p>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-rose-200">Critical Priority</span>
+              <AlertCircle className="size-4 text-rose-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{criticalBugs}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Unresolved blockers</p>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Reported Today</span>
+              <CheckCircle2 className="size-4 text-emerald-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{todayBugs}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">New submissions today</p>
+          </div>
         </div>
       </div>
 
