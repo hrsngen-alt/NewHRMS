@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { generatePayslipPDF } from "@/lib/payslip";
 import { 
   FileDown, Search, X, ChevronLeft, ChevronRight, Upload, 
-  RefreshCw, Mail, Download, Edit2, Trash2, Check, AlertCircle, Play, Eye, FileSpreadsheet 
+  RefreshCw, Mail, Download, Edit2, Trash2, Check, AlertCircle, Play, Eye, EyeOff, FileSpreadsheet, Wallet
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
@@ -99,6 +99,7 @@ function PayslipsPage() {
   const [selMonth, setSelMonth] = useState<string>("all");
   const [selYear, setSelYear] = useState<string>("all");
   const [page, setPage] = useState(1);
+  const [showAmounts, setShowAmounts] = useState(true);
   const ITEMS_PER_PAGE = 10;
   const isAdmin = role === "admin";
 
@@ -1174,6 +1175,7 @@ function PayslipsPage() {
           />
         </div>
       </div>
+      <div className="hidden md:block overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
@@ -1190,9 +1192,9 @@ function PayslipsPage() {
             <TableRow key={s.id}>
               <TableCell className="font-medium">{months[s.payroll_runs!.period_month - 1]} {s.payroll_runs!.period_year}</TableCell>
               {role === "admin" && <TableCell>{s.employees?.full_name}</TableCell>}
-              <TableCell className="text-right">₹{Number(s.gross).toLocaleString("en-IN")}</TableCell>
-              <TableCell className="text-right text-destructive">₹{Number(s.total_deductions).toLocaleString("en-IN")}</TableCell>
-              <TableCell className="text-right font-semibold">₹{Number(s.net_pay).toLocaleString("en-IN")}</TableCell>
+              <TableCell className="text-right">{showAmounts ? `₹${Number(s.gross).toLocaleString("en-IN")}` : "••••••"}</TableCell>
+              <TableCell className="text-right text-destructive">{showAmounts ? `₹${Number(s.total_deductions).toLocaleString("en-IN")}` : "••••"}</TableCell>
+              <TableCell className="text-right font-semibold">{showAmounts ? `₹${Number(s.net_pay).toLocaleString("en-IN")}` : "••••••"}</TableCell>
               <TableCell className="text-right">
                 <Button size="sm" variant="outline" className="gap-2" onClick={() => generatePayslipPDF(s as never, companyName)}><FileDown className="size-3.5" /> PDF</Button>
               </TableCell>
@@ -1201,6 +1203,49 @@ function PayslipsPage() {
           {filteredSlips.length === 0 && <TableRow><TableCell colSpan={role === "admin" ? 6 : 5} className="py-12 text-center text-muted-foreground">No matching payslips found.</TableCell></TableRow>}
         </TableBody>
       </Table>
+      </div>
+
+      {/* Mobile Payslip Cards */}
+      <div className="md:hidden divide-y divide-border">
+        {paginatedSlips.map((s: any) => (
+          <div key={s.id} className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="font-black text-sm text-foreground">
+                  {monthsFull[(s.payroll_runs?.period_month || 1) - 1]} {s.payroll_runs?.period_year}
+                </p>
+                {role === "admin" && (
+                  <p className="text-xs text-muted-foreground font-medium">{s.employees?.full_name}</p>
+                )}
+              </div>
+              <Button
+                size="sm"
+                onClick={() => generatePayslipPDF(s as never, companyName)}
+                className="h-8 rounded-xl gap-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                <FileDown className="size-3.5" /> PDF
+              </Button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs bg-muted/30 rounded-xl p-2.5">
+              <div>
+                <span className="text-[10px] text-muted-foreground block">Gross</span>
+                <span className="font-bold">{showAmounts ? `₹${Number(s.gross).toLocaleString("en-IN")}` : "••••"}</span>
+              </div>
+              <div>
+                <span className="text-[10px] text-muted-foreground block">Deductions</span>
+                <span className="font-bold text-destructive">{showAmounts ? `₹${Number(s.total_deductions).toLocaleString("en-IN")}` : "••••"}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-muted-foreground block">Net Pay</span>
+                <span className="font-black text-indigo-600 dark:text-indigo-400">{showAmounts ? `₹${Number(s.net_pay).toLocaleString("en-IN")}` : "••••"}</span>
+              </div>
+            </div>
+          </div>
+        ))}
+        {filteredSlips.length === 0 && (
+          <div className="py-12 text-center text-sm text-muted-foreground">No matching payslips found.</div>
+        )}
+      </div>
 
       {totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t bg-muted/10 px-6 py-4">
@@ -1605,11 +1650,89 @@ function PayslipsPage() {
     );
   };
 
+  const summaryTotals = useMemo(() => {
+    const net = filteredSlips.reduce((s: number, r: any) => s + Number(r.net_pay || 0), 0);
+    const gross = filteredSlips.reduce((s: number, r: any) => s + Number(r.gross || 0), 0);
+    const ded = filteredSlips.reduce((s: number, r: any) => s + Number(r.total_deductions || 0), 0);
+    return { net, gross, ded, latest: filteredSlips[0] || null };
+  }, [filteredSlips]);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-bold">Salary Slips</h1>
-        <p className="text-sm text-muted-foreground">Download monthly payslips as PDF.</p>
+    <div className="space-y-6 animate-in fade-in duration-500 pb-20">
+      {/* ── SALARY SLIPS HERO BANNER ── */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-5 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200">
+              <Wallet className="size-3.5" /> {filteredSlips.length} Payslip{filteredSlips.length !== 1 ? "s" : ""} Available
+            </div>
+            <div>
+              <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
+                Salary Slips
+              </h1>
+              <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">
+                Review earnings, deductions, and download digitally verified PDF slips.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowAmounts((v) => !v)}
+                className="rounded-xl gap-1.5 bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-bold"
+              >
+                {showAmounts ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                {showAmounts ? "Hide Amounts" : "Show Amounts"}
+              </Button>
+              {summaryTotals.latest && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => generatePayslipPDF(summaryTotals.latest as never, companyName)}
+                  className="rounded-xl gap-1.5 bg-white text-slate-900 hover:bg-slate-100 text-xs font-black shadow-md"
+                >
+                  <FileDown className="size-3.5" /> Download Latest PDF
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+              <p className="text-[11px] font-semibold text-indigo-200">
+                {isAdmin ? "Total Net Disbursed" : "Latest Net Pay"}
+              </p>
+              <p className="text-xl sm:text-2xl font-black text-white mt-1.5 truncate">
+                {showAmounts
+                  ? `₹${Number(isAdmin ? summaryTotals.net : summaryTotals.latest?.net_pay || 0).toLocaleString("en-IN")}`
+                  : "••••••"}
+              </p>
+              <p className="text-[11px] text-indigo-200/75 mt-1">
+                {isAdmin
+                  ? `${filteredSlips.length} slips`
+                  : summaryTotals.latest?.payroll_runs
+                  ? `${months[(summaryTotals.latest.payroll_runs.period_month || 1) - 1]} ${summaryTotals.latest.payroll_runs.period_year}`
+                  : "No slips yet"}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+              <p className="text-[11px] font-semibold text-indigo-200">YTD / Filtered Gross</p>
+              <p className="text-xl sm:text-2xl font-black text-white mt-1.5 truncate">
+                {showAmounts ? `₹${summaryTotals.gross.toLocaleString("en-IN")}` : "••••••"}
+              </p>
+              <p className="text-[11px] text-indigo-200/75 mt-1">Total earnings</p>
+            </div>
+            <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4">
+              <p className="text-[11px] font-semibold text-indigo-200">Total Deductions</p>
+              <p className="text-xl sm:text-2xl font-black text-rose-200 mt-1.5 truncate">
+                {showAmounts ? `₹${summaryTotals.ded.toLocaleString("en-IN")}` : "••••••"}
+              </p>
+              <p className="text-[11px] text-indigo-200/75 mt-1">PF / PT / TDS</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {isAdmin ? (

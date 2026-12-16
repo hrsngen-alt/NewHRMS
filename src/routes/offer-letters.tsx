@@ -180,22 +180,23 @@ function OfferLettersPage() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="size-12 rounded-2xl bg-indigo-500 shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0">
-            <FileCheck className="size-6 text-white" />
-          </div>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+      {/* Hero Header */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-4xl font-black tracking-tight text-foreground">Offer Letters</h1>
-            <p className="text-muted-foreground font-medium text-sm">Generate, manage and track candidate offer letters</p>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200 mb-3">
+              <FileCheck className="size-3.5" /> {stats.total} Offer Letter{stats.total !== 1 ? "s" : ""} • {stats.accepted} Accepted
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Offer Letters</h1>
+            <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">Generate, manage, and track candidate offer letters</p>
           </div>
+          <Button onClick={() => { setSelectedOffer(null); setShowGenerate(true); }}
+            className="h-11 px-6 rounded-xl gap-2 font-black bg-white text-slate-900 hover:bg-slate-100 shadow-lg shrink-0">
+            <Plus className="size-4" /> Generate Offer Letter
+          </Button>
         </div>
-        <Button onClick={() => { setSelectedOffer(null); setShowGenerate(true); }}
-          className="h-12 px-6 rounded-2xl gap-2 font-black bg-indigo-500 hover:bg-indigo-600 shadow-lg shadow-indigo-500/30 text-white">
-          <Plus className="size-5" /> Generate Offer Letter
-        </Button>
       </div>
 
       {/* Stats */}

@@ -43,6 +43,7 @@ function AttendancePage() {
   const [isSelfieModalOpen, setIsSelfieModalOpen] = useState(false);
   const [selfieSrc, setSelfieSrc] = useState<string | null>(null);
   const [isPunchingWithSelfie, setIsPunchingWithSelfie] = useState(false);
+  const [logView, setLogView] = useState<"list" | "calendar">("list");
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const webcamRef = useRef<Webcam>(null);
 
@@ -946,11 +947,6 @@ function AttendancePage() {
         </div>
       )}
 
-      {/* Time Log */}
-      <div className="space-y-4">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-
       <Dialog open={isScannerOpen} onOpenChange={setIsScannerOpen}>
         <DialogContent
           hideCloseButton
@@ -978,11 +974,40 @@ function AttendancePage() {
           </div>
         </DialogContent>
       </Dialog>
-          <h2 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2.5">
-            <Timer className="size-6 text-indigo-500" />
-            <span>Time</span>
-            <span className="text-indigo-600 dark:text-indigo-400">Log</span>
-          </h2>
+
+      {/* Time Log */}
+      <div className="space-y-4">
+        {/* Header */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-1">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2.5">
+              <Timer className="size-6 text-indigo-500" />
+              <span>Time</span>
+              <span className="text-indigo-600 dark:text-indigo-400">Log</span>
+            </h2>
+            <div className="inline-flex rounded-xl border bg-muted/40 p-1">
+              <button
+                type="button"
+                onClick={() => setLogView("list")}
+                className={cn(
+                  "px-3 py-1 rounded-lg text-xs font-bold transition-colors",
+                  logView === "list" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"
+                )}
+              >
+                Time Log
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogView("calendar")}
+                className={cn(
+                  "px-3 py-1 rounded-lg text-xs font-bold transition-colors",
+                  logView === "calendar" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"
+                )}
+              >
+                Calendar Grid
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
             <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-green-500" /> Working Day</span>
             <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-amber-500" /> Holiday</span>
@@ -991,6 +1016,92 @@ function AttendancePage() {
             <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-red-500 animate-pulse" /> Leave to be Considered</span>
           </div>
         </div>
+
+        {logView === "calendar" && (() => {
+          const yearNum = Number(selYear);
+          const monthIdx = Number(selMonth) - 1;
+          const firstDayOfWeek = new Date(yearNum, monthIdx, 1).getDay();
+          const daysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
+          const dayMap = new Map<string, any>(dayStatuses.map((d: any) => [d.dateStr, d]));
+          const cells: (number | null)[] = [
+            ...Array.from({ length: firstDayOfWeek }, () => null),
+            ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+          ];
+
+          return (
+            <div className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-black text-base sm:text-lg">
+                  {months[monthIdx]} {yearNum} • Attendance Calendar
+                </h3>
+                <span className="text-xs text-muted-foreground font-semibold">Tap any present day for punch timeline</span>
+              </div>
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+                  <div key={d} className="py-1">{d}</div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                {cells.map((dayNum, idx) => {
+                  if (!dayNum) return <div key={`empty-${idx}`} className="h-14 sm:h-20 rounded-xl bg-muted/15" />;
+                  const dateStr = `${yearNum}-${String(monthIdx + 1).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+                  const info = dayMap.get(dateStr);
+                  const t = info?.type;
+                  const prodHours = (info?.sessions || []).reduce((s: number, r: any) => s + (Number(r.hours_worked) || 0), 0);
+
+                  const cellStyle =
+                    t === "present"
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:border-emerald-400 cursor-pointer dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200"
+                      : t === "holiday"
+                      ? "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200"
+                      : t === "leave"
+                      ? "bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200"
+                      : t === "weekend"
+                      ? "bg-slate-100/70 border-slate-200 text-slate-500 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400"
+                      : info
+                      ? "bg-red-50/70 border-red-200 text-red-700 dark:bg-red-950/30 dark:border-red-900 dark:text-red-300"
+                      : "bg-background border-border/60 text-muted-foreground";
+
+                  return (
+                    <button
+                      key={dateStr}
+                      type="button"
+                      disabled={t !== "present"}
+                      onClick={() => {
+                        if (t === "present") {
+                          setSelectedTimelineDate(dateStr);
+                          setIsTimelineOpen(true);
+                        }
+                      }}
+                      className={cn(
+                        "h-14 sm:h-20 rounded-xl border p-1.5 sm:p-2 flex flex-col items-start justify-between text-left transition-all",
+                        cellStyle
+                      )}
+                    >
+                      <span className="text-xs font-black">{dayNum}</span>
+                      {info && (
+                        <span className="text-[9px] sm:text-[10px] font-bold truncate w-full">
+                          {t === "present"
+                            ? `${prodHours.toFixed(1)}h`
+                            : t === "holiday"
+                            ? "Holiday"
+                            : t === "weekend"
+                            ? "W/O"
+                            : t === "leave"
+                            ? "Leave"
+                            : "Absent"}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
+        {logView === "list" && (
+          <>
 
         {/* Desktop View */}
         <div className="hidden md:block rounded-3xl border-2 border-slate-50 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
@@ -1285,6 +1396,8 @@ function AttendancePage() {
             </div>
           )}
         </div>
+          </>
+        )}
       </div>
 
       <Sheet open={isTimelineOpen} onOpenChange={setIsTimelineOpen}>

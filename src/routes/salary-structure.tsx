@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { useAuth } from "@/hooks/useAuth";
+import { PageSkeleton } from "@/components/ui/page-states";
 
 export const Route = createFileRoute("/salary-structure")({
   component: () => (
@@ -56,12 +57,7 @@ function SalaryStructurePage() {
   const { role, loading } = useAuth();
 
   if (loading && !role) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-center gap-4 bg-card border rounded-2xl p-8 max-w-md mx-auto shadow-elegant">
-        <Clock className="size-10 text-primary animate-spin" />
-        <h2 className="text-xl font-bold tracking-tight text-foreground">Loading salary structures...</h2>
-      </div>
-    );
+    return <PageSkeleton rows={5} />;
   }
 
   if (role !== "admin") {
@@ -118,21 +114,23 @@ function SalaryStructurePage() {
   const CTC = GROSS + ESIC_EMPR + GRATUITY;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-5xl mx-auto">
-
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-            Salary Structure
-          </h1>
-          <p className="text-sm font-medium text-muted-foreground/60 mt-1">
-            Look up existing employees or calculate salary bifurcation for new joiners.
-          </p>
+    <div className="space-y-6 animate-in fade-in duration-500 max-w-5xl mx-auto pb-20">
+      {/* Hero Header */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200 mb-3">
+              <CheckCircle2 className="size-3.5 text-emerald-300" /> Indian Payroll Standards
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
+              Salary Structure
+            </h1>
+            <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">
+              Look up existing employees or calculate salary bifurcation for new joiners.
+            </p>
+          </div>
         </div>
-        <Badge color="green">
-          <CheckCircle2 className="size-3" /> Indian Payroll Standards
-        </Badge>
       </div>
 
       {/* Tabs */}

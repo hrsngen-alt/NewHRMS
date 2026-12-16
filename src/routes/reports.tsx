@@ -10,6 +10,7 @@ import { useState, useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell, CartesianGrid } from "recharts";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { PageSkeleton } from "@/components/ui/page-states";
 
 export const Route = createFileRoute("/reports")({ 
   component: () => (
@@ -26,12 +27,7 @@ function ReportsPage() {
   const isAuthorized = isAdmin || isManager;
 
   if (loading && !role) {
-    return (
-      <div className="flex flex-col items-center justify-center py-20 text-center gap-4 bg-card border rounded-2xl p-8 max-w-md mx-auto shadow-elegant">
-        <Clock className="size-10 text-primary animate-spin" />
-        <h2 className="text-xl font-bold tracking-tight text-foreground">Loading reports...</h2>
-      </div>
-    );
+    return <PageSkeleton rows={5} />;
   }
 
   if (!isAuthorized) {
@@ -89,25 +85,25 @@ function ReportsPage() {
   const chartColors = ["#6366f1", "#8b5cf6", "#ec4899", "#f43f5e", "#f59e0b", "#10b981"];
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">Analytics & Reports</h1>
-          <p className="text-sm font-medium text-muted-foreground/60 mt-1">Exportable workforce insights and departmental performance metrics.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" className="gap-2 rounded-xl h-11 border-2" onClick={() => window.location.href = '/reports-doctor-visits'}>
-            <MapPin className="size-4" /> Doctor Visits Report
-          </Button>
-          <Button variant="outline" className="gap-2 rounded-xl h-11 border-2">
-            <Filter className="size-4" /> Filter
-          </Button>
-          <Button className="gap-2 rounded-xl h-11 shadow-lg shadow-primary/20">
-            <FileDown className="size-4" /> Export Excel
-          </Button>
-          <Button variant="secondary" className="gap-2 rounded-xl h-11 shadow-sm" onClick={() => window.print()}>
-            <Printer className="size-4" /> Print PDF
-          </Button>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200 mb-3">
+              <TrendingUp className="size-3.5" /> Workforce &amp; Payroll Analytics
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Analytics &amp; Reports</h1>
+            <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">Exportable workforce insights and departmental performance metrics.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" className="gap-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border-white/20 font-bold" onClick={() => window.location.href = '/reports-doctor-visits'}>
+              <MapPin className="size-4" /> Doctor Visits Report
+            </Button>
+            <Button size="sm" className="gap-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-black shadow-lg" onClick={() => window.print()}>
+              <Printer className="size-4" /> Print PDF
+            </Button>
+          </div>
         </div>
       </div>
 

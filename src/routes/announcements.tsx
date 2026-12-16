@@ -3,7 +3,8 @@ import { AppShell } from "@/components/AppShell";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Megaphone, Calendar, Tag, AlertCircle, Info, Star, Plus, Edit2, Trash2, Send } from "lucide-react";
+import { Megaphone, Calendar, Tag, AlertCircle, Info, Star, Plus, Edit2, Trash2, Send, Pin } from "lucide-react";
+import { PageSkeleton, EmptyState } from "@/components/ui/page-states";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ function AnnouncementsPage() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
+  const [catFilter, setCatFilter] = useState<string>("all");
 
   const { data: announcements = [], isLoading } = useQuery({
     queryKey: ["announcements"],
@@ -96,89 +98,129 @@ function AnnouncementsPage() {
     }
   };
 
+  const filteredAnnouncements = announcements.filter(
+    (a: any) => catFilter === "all" || (a.category || "general") === catFilter
+  );
+  const pinnedHigh = announcements.filter((a: any) => a.priority === "high");
+
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-display text-4xl font-black tracking-tight text-foreground">SN Gene Bulletin & Events</h1>
-          <p className="text-muted-foreground font-medium">The central hub for company news, cultural events, and important updates.</p>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+      {/* ── BULLETIN HERO BANNER ── */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200 mb-3">
+              <Megaphone className="size-3.5" /> {announcements.length} Active Updates
+              {pinnedHigh.length > 0 && ` • ${pinnedHigh.length} High Priority`}
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">SN Gene Bulletin &amp; Events</h1>
+            <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">Company news, policy updates, and upcoming team events.</p>
+          </div>
+
+          {isAdmin && (
+            <Dialog open={open} onOpenChange={(v) => { if (!v) setEditingItem(null); setOpen(v); }}>
+              <DialogTrigger asChild>
+                <Button className="rounded-xl font-black gap-2 bg-white text-slate-900 hover:bg-slate-100 shadow-lg shrink-0">
+                  <Plus className="size-4" /> New Announcement
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="rounded-3xl p-8 border-2 border-primary/5 shadow-elegant max-w-xl">
+                <DialogHeader>
+                  <DialogTitle className="text-2xl font-black tracking-tight">{editingItem ? "Edit Announcement" : "Create Announcement"}</DialogTitle>
+                  <DialogDescription>Share important news or upcoming events with the entire organization.</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submitAnnouncement} className="space-y-6 mt-6">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Title</Label>
+                    <Input name="title" defaultValue={editingItem?.title} placeholder="e.g. Annual Town Hall 2026" required className="h-12 rounded-xl border-2" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Category</Label>
+                      <Select name="category" required defaultValue={editingItem?.category || "general"}>
+                        <SelectTrigger className="h-12 rounded-xl border-2"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="general">General News</SelectItem>
+                          <SelectItem value="event">Company Event</SelectItem>
+                          <SelectItem value="policy">Policy Update</SelectItem>
+                          <SelectItem value="birthday">Birthday/Celebration</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Priority</Label>
+                      <Select name="priority" required defaultValue={editingItem?.priority || "normal"}>
+                        <SelectTrigger className="h-12 rounded-xl border-2"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="high">High Priority</SelectItem>
+                          <SelectItem value="normal">Normal</SelectItem>
+                          <SelectItem value="low">Low</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Content</Label>
+                    <Textarea name="content" defaultValue={editingItem?.content} placeholder="Write the details here..." required className="min-h-[150px] rounded-xl border-2 p-4" />
+                  </div>
+
+                  <DialogFooter className="pt-6">
+                    <Button type="submit" disabled={busy} className="w-full h-12 rounded-xl font-black gap-2">
+                      {busy ? "Saving..." : <><Send className="size-4" /> {editingItem ? "Update Announcement" : "Publish Announcement"}</>}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
-
-        {isAdmin && (
-          <Dialog open={open} onOpenChange={(v) => { if (!v) setEditingItem(null); setOpen(v); }}>
-            <DialogTrigger asChild>
-              <Button className="h-12 px-8 rounded-xl font-black gap-2 shadow-lg shadow-primary/20">
-                <Plus className="size-5" /> New Announcement
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-3xl p-8 border-2 border-primary/5 shadow-elegant max-w-xl">
-              <DialogHeader>
-                <DialogTitle className="text-2xl font-black tracking-tight">{editingItem ? "Edit Announcement" : "Create Announcement"}</DialogTitle>
-                <DialogDescription>Share important news or upcoming events with the entire organization.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={submitAnnouncement} className="space-y-6 mt-6">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Title</Label>
-                  <Input name="title" defaultValue={editingItem?.title} placeholder="e.g. Annual Town Hall 2024" required className="h-12 rounded-xl border-2" />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Category</Label>
-                    <Select name="category" required defaultValue={editingItem?.category || "general"}>
-                      <SelectTrigger className="h-12 rounded-xl border-2"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="general">General News</SelectItem>
-                        <SelectItem value="event">Company Event</SelectItem>
-                        <SelectItem value="policy">Policy Update</SelectItem>
-                        <SelectItem value="birthday">Birthday/Celebration</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Priority</Label>
-                    <Select name="priority" required defaultValue={editingItem?.priority || "normal"}>
-                      <SelectTrigger className="h-12 rounded-xl border-2"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="high">High Priority</SelectItem>
-                        <SelectItem value="normal">Normal</SelectItem>
-                        <SelectItem value="low">Low</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Content</Label>
-                  <Textarea name="content" defaultValue={editingItem?.content} placeholder="Write the details here..." required className="min-h-[150px] rounded-xl border-2 p-4" />
-                </div>
-
-                <DialogFooter className="pt-6">
-                  <Button type="submit" disabled={busy} className="w-full h-12 rounded-xl font-black gap-2">
-                    {busy ? "Saving..." : <><Send className="size-4" /> {editingItem ? "Update Announcement" : "Publish Announcement"}</>}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-        )}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-8 space-y-6">
+      {/* Category Filter Chips */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {[
+          { id: "all", label: `All (${announcements.length})` },
+          { id: "general", label: "General News" },
+          { id: "event", label: "Events" },
+          { id: "policy", label: "Policy Updates" },
+          { id: "birthday", label: "Celebrations" },
+        ].map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => setCatFilter(c.id)}
+            className={cn(
+              "px-3 py-1.5 rounded-full text-xs font-bold border transition-colors whitespace-nowrap",
+              catFilter === c.id
+                ? "bg-indigo-600 text-white border-indigo-600"
+                : "bg-card text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-8 space-y-4">
           {isLoading ? (
-            Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-48 rounded-3xl border bg-card animate-pulse" />
-            ))
-          ) : announcements.length === 0 ? (
-            <div className="py-20 text-center flex flex-col items-center gap-4 border-2 border-dashed rounded-3xl">
-              <Megaphone className="size-12 text-muted-foreground/30" />
-              <p className="font-black text-muted-foreground uppercase tracking-widest text-xs">No active announcements</p>
-            </div>
-          ) : announcements.map((a: any) => (
-            <Card key={a.id} className="rounded-3xl border-2 border-primary/5 shadow-card overflow-hidden transition-all hover:shadow-elegant group relative">
+            <PageSkeleton rows={4} />
+          ) : filteredAnnouncements.length === 0 ? (
+            <EmptyState
+              icon={Megaphone}
+              title="No announcements yet"
+              description="Announcements and policy updates posted by HR will appear here."
+            />
+          ) : filteredAnnouncements.map((a: any) => (
+            <Card key={a.id} className={cn(
+              "rounded-2xl border shadow-sm overflow-hidden transition-all hover:shadow-md group relative",
+              a.priority === "high" && "border-rose-300 dark:border-rose-800/70 bg-rose-50/20 dark:bg-rose-950/10"
+            )}>
               {isAdmin && (
-                <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                <div className="absolute top-4 right-4 flex gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10">
                   <Button size="icon" variant="secondary" onClick={() => { setEditingItem(a); setOpen(true); }} className="size-8 rounded-lg">
                     <Edit2 className="size-3" />
                   </Button>
@@ -187,30 +229,32 @@ function AnnouncementsPage() {
                   </Button>
                 </div>
               )}
-              <CardHeader className="flex flex-row items-start justify-between gap-4 pb-4">
+              <CardHeader className="flex flex-row items-start justify-between gap-4 pb-3">
                 <div className="space-y-1 flex-1">
-                  <div className="flex items-center gap-3 mb-2">
+                  <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                    {a.priority === "high" && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase">
+                        <Pin className="size-3" /> Pinned
+                      </span>
+                    )}
                     <span className={cn(
-                      "px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-widest",
+                      "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
                       a.priority === 'high' ? "bg-rose-100 text-rose-700" :
                         a.category === 'event' ? "bg-indigo-100 text-indigo-700" :
                           "bg-primary/10 text-primary"
                     )}>
                       {a.category}
                     </span>
-                    {a.priority === 'high' && <AlertCircle className="size-4 text-rose-500 animate-pulse" />}
+                    {a.priority === 'high' && <AlertCircle className="size-3.5 text-rose-500 animate-pulse" />}
                   </div>
-                  <CardTitle className="text-2xl font-black tracking-tight group-hover:text-primary transition-colors pr-16">{a.title}</CardTitle>
-                  <CardDescription className="flex items-center gap-2 font-bold">
+                  <CardTitle className="text-lg sm:text-xl font-black tracking-tight group-hover:text-primary transition-colors pr-16">{a.title}</CardTitle>
+                  <CardDescription className="flex items-center gap-1.5 text-xs font-semibold">
                     <Calendar className="size-3" /> {new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </CardDescription>
                 </div>
-                <div className="size-14 rounded-2xl bg-muted/50 flex items-center justify-center text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                  <Megaphone className="size-6" />
-                </div>
               </CardHeader>
-              <CardContent className="pb-8">
-                <p className="text-muted-foreground font-medium leading-relaxed whitespace-pre-wrap">{a.content}</p>
+              <CardContent className="pb-5">
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{a.content}</p>
               </CardContent>
             </Card>
           ))}

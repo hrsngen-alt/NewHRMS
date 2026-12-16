@@ -15,6 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "../lib/utils";
+import { PageSkeleton } from "@/components/ui/page-states";
 
 export const Route = createFileRoute("/performance")({
    component: () => (
@@ -97,22 +98,27 @@ function PerformancePage() {
 
    const [selectedReview, setSelectedReview] = useState<any>(null);
 
-   if (isLoading) return <div className="p-8 text-center animate-pulse font-black text-primary">Loading reviews...</div>;
+   if (isLoading) return <PageSkeleton rows={5} />;
 
    return (
-      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-               <h1 className="font-display text-4xl font-black tracking-tight text-foreground">Performance Reviews</h1>
-               <p className="text-muted-foreground font-medium mt-1">Track employee growth, set goals, and provide constructive feedback.</p>
-            </div>
-            {isAdmin && (
-               <Dialog open={open} onOpenChange={setOpen}>
-                  <DialogTrigger asChild>
-                     <Button className="gap-2 rounded-xl h-12 shadow-lg shadow-primary/20">
-                        <Plus className="size-4" /> New Review
-                     </Button>
-                  </DialogTrigger>
+      <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+         <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+            <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+               <div>
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200 mb-3">
+                     <Award className="size-3.5" /> {reviews.length} Appraisal{reviews.length !== 1 ? "s" : ""} Recorded
+                  </div>
+                  <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Performance Reviews</h1>
+                  <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">Track employee growth, set goals, and provide constructive feedback.</p>
+               </div>
+               {isAdmin && (
+                  <Dialog open={open} onOpenChange={setOpen}>
+                     <DialogTrigger asChild>
+                        <Button className="gap-2 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-black shadow-lg shrink-0">
+                           <Plus className="size-4" /> New Review
+                        </Button>
+                     </DialogTrigger>
                   <DialogContent className="max-w-2xl rounded-3xl p-8 border-2 border-primary/5 shadow-elegant overflow-y-auto max-h-[90vh]">
                      <DialogHeader>
                         <DialogTitle className="text-2xl font-black tracking-tight">Create Performance Review</DialogTitle>
@@ -168,7 +174,8 @@ function PerformancePage() {
                      </form>
                   </DialogContent>
                </Dialog>
-            )}
+               )}
+            </div>
          </div>
 
          <div className="grid gap-8 lg:grid-cols-12">

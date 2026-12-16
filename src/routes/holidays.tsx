@@ -3,7 +3,8 @@ import { AppShell } from "@/components/AppShell";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CalendarDays, MapPin, Info, Gift, Plus, Edit2, Trash2, Send, FileSpreadsheet, LayoutGrid, List } from "lucide-react";
+import { CalendarDays, Gift, Plus, Edit2, Trash2, Send, FileSpreadsheet, LayoutGrid, List, CalendarPlus } from "lucide-react";
+import { PageSkeleton, EmptyState } from "@/components/ui/page-states";
 import { cn } from "@/lib/utils";
 import * as XLSX from 'xlsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -26,13 +27,15 @@ function HolidaysPage() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
 
-  const { data: holidays = [], isLoading } = useQuery({
+  const { data: holidays = [], isLoading } = useQuery<any[]>({
     queryKey: ["holidays"],
     queryFn: async () => {
       const { data, error } = await supabase.from("holidays" as any).select("*").order("date");
       if (error) return [];
-      return data;
+      return (data as any[]) || [];
     },
   });
 
@@ -158,82 +161,265 @@ function HolidaysPage() {
     }
   };
 
-  const upcomingHolidays = holidays.filter((h: any) => new Date(h.date) >= new Date(new Date().setHours(0,0,0,0)));
+  const todayMidnight = new Date(new Date().setHours(0, 0, 0, 0));
+  const upcomingHolidays = holidays.filter((h: any) => new Date(`${String(h.date).slice(0, 10)}T00:00:00`) >= todayMidnight);
+  const filteredHolidays = upcomingHolidays.filter((h: any) => typeFilter === "all" || h.type === typeFilter);
+  const nextHoliday: any = upcomingHolidays[0] || null;
+  const daysUntilNext = nextHoliday
+    ? Math.max(
+        0,
+        Math.round(
+          (new Date(`${String(nextHoliday.date).slice(0, 10)}T00:00:00`).getTime() - todayMidnight.getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      )
+    : null;
+
+  const downloadIcs = (h: any) => {
+    const ymd = String(h.date).slice(0, 10).replace(/-/g, "");
+    const nextDay = new Date(`${String(h.date).slice(0, 10)}T00:00:00`);
+    nextDay.setDate(nextDay.getDate() + 1);
+    const nextYmd = `${nextDay.getFullYear()}${String(nextDay.getMonth() + 1).padStart(2, "0")}${String(nextDay.getDate()).padStart(2, "0")}`;
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//SN Gene HR//Holidays//EN",
+      "BEGIN:VEVENT",
+      `UID:${h.id || ymd}@sngenehr`,
+      `DTSTART;VALUE=DATE:${ymd}`,
+      `DTEND;VALUE=DATE:${nextYmd}`,
+      `SUMMARY:${h.name}`,
+      `DESCRIPTION:${(h.description || "Company Holiday").replace(/\r?\n/g, " ")}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${String(h.name || "holiday").replace(/\s+/g, "_")}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Added ${h.name} calendar invite (.ics)`);
+  };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-display text-4xl font-black tracking-tight text-foreground">Holiday Calendar</h1>
-          <p className="text-muted-foreground font-medium">Plan your time off around company and public holidays.</p>
-        </div>
-        
-        {isAdmin && (
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-            <input type="file" id="holiday-import" className="hidden" accept=".xlsx, .xls, .csv" onChange={handleImport} disabled={busy} />
-            <Button variant="outline" onClick={() => document.getElementById('holiday-import')?.click()} disabled={busy} className="h-12 px-6 rounded-xl font-black gap-2 border-2 border-primary/10 hover:border-primary/30 transition-all w-full sm:w-auto">
-              <FileSpreadsheet className="size-5" /> {busy ? "Importing..." : "Import Excel"}
-            </Button>
-            <Dialog open={open} onOpenChange={(v) => { if(!v) setEditingItem(null); setOpen(v); }}>
-            <DialogTrigger asChild>
-              <Button className="h-12 px-8 rounded-xl font-black gap-2 shadow-lg shadow-primary/20 w-full sm:w-auto">
-                <Plus className="size-5" /> Add Holiday
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-3xl p-8 border-2 border-primary/5 shadow-elegant max-w-xl">
-              <DialogHeader>
-                <DialogTitle className="text-2xl font-black tracking-tight">{editingItem ? "Edit Holiday" : "Schedule New Holiday"}</DialogTitle>
-                <DialogDescription>Add a public or company-wide holiday to the internal calendar.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={submitHoliday} className="space-y-6 mt-6">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Holiday Name</Label>
-                  <Input name="name" defaultValue={editingItem?.name} placeholder="e.g. Diwali, Christmas, Foundation Day" required className="h-12 rounded-xl border-2" />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date</Label>
-                    <Input type="date" name="date" defaultValue={editingItem?.date} required className="h-12 rounded-xl border-2" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Type</Label>
-                    <Select name="type" required defaultValue={editingItem?.type || "public"}>
-                      <SelectTrigger className="h-12 rounded-xl border-2"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="public">Public Holiday</SelectItem>
-                        <SelectItem value="company">Company Holiday</SelectItem>
-                        <SelectItem value="optional">Optional Holiday</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+      {/* ── HOLIDAY COUNTDOWN HERO BANNER ── */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200">
+              <CalendarDays className="size-3.5" /> {upcomingHolidays.length} Upcoming Holiday{upcomingHolidays.length !== 1 ? "s" : ""}
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Holiday Calendar</h1>
+            <p className="text-xs sm:text-sm text-indigo-200/80">Plan your time off around public and company holidays.</p>
 
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Description (Optional)</Label>
-                  <Textarea name="description" defaultValue={editingItem?.description} placeholder="Short note about the holiday..." className="min-h-[100px] rounded-xl border-2 p-4" />
-                </div>
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                <input type="file" id="holiday-import" className="hidden" accept=".xlsx, .xls, .csv" onChange={handleImport} disabled={busy} />
+                <Button variant="outline" size="sm" onClick={() => document.getElementById('holiday-import')?.click()} disabled={busy} className="rounded-xl font-bold gap-2 bg-white/10 hover:bg-white/20 text-white border-white/20">
+                  <FileSpreadsheet className="size-4" /> {busy ? "Importing..." : "Import Excel"}
+                </Button>
+                <Dialog open={open} onOpenChange={(v) => { if(!v) setEditingItem(null); setOpen(v); }}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="rounded-xl font-black gap-2 bg-white text-slate-900 hover:bg-slate-100 shadow-lg">
+                      <Plus className="size-4" /> Add Holiday
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="rounded-3xl p-8 border-2 border-primary/5 shadow-elegant max-w-xl">
+                    <DialogHeader>
+                      <DialogTitle className="text-2xl font-black tracking-tight">{editingItem ? "Edit Holiday" : "Schedule New Holiday"}</DialogTitle>
+                      <DialogDescription>Add a public or company-wide holiday to the internal calendar.</DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={submitHoliday} className="space-y-6 mt-6">
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Holiday Name</Label>
+                        <Input name="name" defaultValue={editingItem?.name} placeholder="e.g. Diwali, Christmas, Foundation Day" required className="h-12 rounded-xl border-2" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date</Label>
+                          <Input type="date" name="date" defaultValue={editingItem?.date} required className="h-12 rounded-xl border-2" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Type</Label>
+                          <Select name="type" required defaultValue={editingItem?.type || "public"}>
+                            <SelectTrigger className="h-12 rounded-xl border-2"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="public">Public Holiday</SelectItem>
+                              <SelectItem value="company">Company Holiday</SelectItem>
+                              <SelectItem value="optional">Optional Holiday</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Description (Optional)</Label>
+                        <Textarea name="description" defaultValue={editingItem?.description} placeholder="Short note about the holiday..." className="min-h-[100px] rounded-xl border-2 p-4" />
+                      </div>
+                      <DialogFooter className="pt-6">
+                        <Button type="submit" disabled={busy} className="w-full h-12 rounded-xl font-black gap-2">
+                          {busy ? "Saving..." : <><Send className="size-4" /> {editingItem ? "Update Holiday" : "Add to Calendar"}</>}
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            )}
+          </div>
 
-                <DialogFooter className="pt-6">
-                   <Button type="submit" disabled={busy} className="w-full h-12 rounded-xl font-black gap-2">
-                     {busy ? "Saving..." : <><Send className="size-4" /> {editingItem ? "Update Holiday" : "Add to Calendar"}</>}
-                   </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+          {nextHoliday && (
+            <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 sm:p-5 lg:min-w-[300px] flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Next Upcoming Holiday</p>
+                <p className="text-lg font-black text-white mt-1">{nextHoliday.name}</p>
+                <p className="text-xs text-indigo-200/80 mt-0.5">
+                  {new Date(`${String(nextHoliday.date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => downloadIcs(nextHoliday)}
+                  className="mt-2 h-7 px-2.5 text-[11px] font-bold text-white bg-white/10 hover:bg-white/20 rounded-lg gap-1.5"
+                >
+                  <CalendarPlus className="size-3.5" /> Add to Calendar
+                </Button>
+              </div>
+              <div className="shrink-0 text-center px-3.5 py-2.5 rounded-2xl bg-indigo-500/30 border border-indigo-400/30">
+                <p className="text-2xl font-black text-white leading-none">{daysUntilNext}</p>
+                <p className="text-[10px] font-bold uppercase text-indigo-200 mt-1">
+                  {daysUntilNext === 0 ? "Today!" : daysUntilNext === 1 ? "Day left" : "Days left"}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </div>
+
+      {/* Filter Pills + View Mode Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {[
+            { id: "all", label: `All (${upcomingHolidays.length})` },
+            { id: "public", label: "Public" },
+            { id: "company", label: "Company" },
+            { id: "optional", label: "Optional" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTypeFilter(t.id)}
+              className={cn(
+                "px-3 py-1.5 rounded-full text-xs font-bold border transition-colors whitespace-nowrap",
+                typeFilter === t.id
+                  ? "bg-indigo-600 text-white border-indigo-600"
+                  : "bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="inline-flex rounded-xl border bg-muted/40 p-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("cards")}
+            className={cn(
+              "px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors",
+              viewMode === "cards" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"
+            )}
+          >
+            <LayoutGrid className="size-3.5" /> Cards
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("table")}
+            className={cn(
+              "px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors",
+              viewMode === "table" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"
+            )}
+          >
+            <List className="size-3.5" /> Table
+          </button>
+        </div>
       </div>
 
       {isLoading ? (
-        <div className="h-64 rounded-3xl border-2 border-dashed flex items-center justify-center">
-          <p className="font-black text-muted-foreground animate-pulse">Loading Holidays...</p>
-        </div>
-      ) : upcomingHolidays.length === 0 ? (
-        <div className="py-20 text-center flex flex-col items-center gap-4 border-2 border-dashed rounded-3xl">
-           <CalendarDays className="size-12 text-muted-foreground/30" />
-           <p className="font-black text-muted-foreground uppercase tracking-widest text-xs">No upcoming holidays scheduled</p>
+        <PageSkeleton rows={5} />
+      ) : filteredHolidays.length === 0 ? (
+        <EmptyState
+          icon={CalendarDays}
+          title="No upcoming holidays found"
+          description="No holidays match the selected filter."
+        />
+      ) : viewMode === "cards" ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredHolidays.map((h: any) => {
+            const d = new Date(`${String(h.date).slice(0, 10)}T00:00:00`);
+            const badgeColor =
+              h.type === "public"
+                ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                : h.type === "company"
+                ? "bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
+                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300";
+
+            return (
+              <div key={h.id} className="rounded-2xl border bg-card p-5 shadow-sm hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between gap-4">
+                <div className="flex items-start gap-4">
+                  <div className={cn(
+                    "w-14 h-14 rounded-2xl flex flex-col items-center justify-center shrink-0 text-white shadow-sm",
+                    h.type === "public" ? "bg-indigo-600" : h.type === "company" ? "bg-teal-600" : "bg-amber-500"
+                  )}>
+                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-85">
+                      {d.toLocaleDateString("en-US", { month: "short" })}
+                    </span>
+                    <span className="text-xl font-black leading-none mt-0.5">{d.getDate()}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider", badgeColor)}>
+                        {h.type}
+                      </span>
+                      <span className="text-[11px] font-semibold text-muted-foreground">
+                        {d.toLocaleDateString("en-US", { weekday: "short" })}
+                      </span>
+                    </div>
+                    <h3 className="font-bold text-base text-foreground mt-1.5 truncate">{h.name}</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                      {h.description || "Official company holiday"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-border/60">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => downloadIcs(h)}
+                    className="h-7 px-2.5 text-xs font-bold text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 gap-1.5"
+                  >
+                    <CalendarPlus className="size-3.5" /> Add (.ics)
+                  </Button>
+                  {isAdmin && (
+                    <div className="flex items-center gap-1">
+                      <Button size="icon" variant="ghost" onClick={() => { setEditingItem(h); setOpen(true); }} className="size-7 rounded-lg">
+                        <Edit2 className="size-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" onClick={() => deleteHoliday(h.id)} className="size-7 rounded-lg text-rose-600 hover:bg-rose-50">
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-2xl border-2 border-primary/5 shadow-card overflow-hidden bg-card">
@@ -245,15 +431,11 @@ function HolidaysPage() {
                   <TableHead className="font-black text-[10px] uppercase tracking-widest py-4">Date</TableHead>
                   <TableHead className="hidden md:table-cell font-black text-[10px] uppercase tracking-widest py-4">Type</TableHead>
                   <TableHead className="hidden md:table-cell font-black text-[10px] uppercase tracking-widest py-4">Description</TableHead>
-                  {isAdmin && (
-                    <TableHead className="font-black text-[10px] uppercase tracking-widest py-4 text-right pr-6">
-                      <span className="hidden sm:inline">Actions</span>
-                    </TableHead>
-                  )}
+                  <TableHead className="font-black text-[10px] uppercase tracking-widest py-4 text-right pr-6">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {upcomingHolidays.map((h: any) => (
+                {filteredHolidays.map((h: any) => (
                   <TableRow key={h.id} className="group hover:bg-muted/30 transition-colors">
                     <TableCell className="font-bold pl-6 py-4">
                       <div className="flex items-center gap-3">
@@ -263,29 +445,11 @@ function HolidaysPage() {
                         )}>
                           {h.type === 'public' ? <CalendarDays className="size-4" /> : <Gift className="size-4" />}
                         </div>
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-xs sm:text-sm md:text-base font-bold text-foreground block whitespace-normal break-words">
-                            {h.name}
-                          </span>
-                          {/* Mobile view stacked tags/description */}
-                          <div className="flex flex-col gap-1 mt-1 md:hidden leading-normal text-muted-foreground font-normal">
-                            <span className={cn(
-                              "px-1.5 py-0.2 rounded text-[8px] font-black uppercase tracking-widest w-fit shrink-0",
-                              h.type === 'public' ? "bg-indigo-100 text-indigo-700" : h.type === 'company' ? "bg-teal-100 text-teal-700" : "bg-amber-100 text-amber-700"
-                            )}>
-                              {h.type}
-                            </span>
-                            {h.description && (
-                              <span className="text-[10px] font-medium text-muted-foreground whitespace-normal break-words">
-                                {h.description}
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                        <span className="text-sm font-bold text-foreground">{h.name}</span>
                       </div>
                     </TableCell>
                     <TableCell className="font-medium text-muted-foreground text-xs sm:text-sm whitespace-nowrap">
-                      {new Date(h.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      {new Date(`${String(h.date).slice(0, 10)}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <span className={cn(
@@ -298,18 +462,23 @@ function HolidaysPage() {
                     <TableCell className="hidden md:table-cell text-muted-foreground font-medium max-w-xs truncate">
                       {h.description || "Public Holiday"}
                     </TableCell>
-                    {isAdmin && (
-                      <TableCell className="text-right pr-6 py-4">
-                        <div className="flex flex-col sm:flex-row justify-end items-center gap-1">
-                          <Button size="icon" variant="ghost" onClick={() => { setEditingItem(h); setOpen(true); }} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary shrink-0">
-                            <Edit2 className="size-3" />
-                          </Button>
-                          <Button size="icon" variant="ghost" onClick={() => deleteHoliday(h.id)} className="size-8 rounded-lg hover:bg-rose-100 hover:text-rose-600 shrink-0">
-                            <Trash2 className="size-3" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    )}
+                    <TableCell className="text-right pr-6 py-4">
+                      <div className="flex justify-end items-center gap-1">
+                        <Button size="icon" variant="ghost" title="Download .ics" onClick={() => downloadIcs(h)} className="size-8 rounded-lg">
+                          <CalendarPlus className="size-3.5" />
+                        </Button>
+                        {isAdmin && (
+                          <>
+                            <Button size="icon" variant="ghost" onClick={() => { setEditingItem(h); setOpen(true); }} className="size-8 rounded-lg hover:bg-primary/10 hover:text-primary">
+                              <Edit2 className="size-3" />
+                            </Button>
+                            <Button size="icon" variant="ghost" onClick={() => deleteHoliday(h.id)} className="size-8 rounded-lg hover:bg-rose-100 hover:text-rose-600">
+                              <Trash2 className="size-3" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

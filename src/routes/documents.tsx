@@ -154,67 +154,73 @@ function DocumentsPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Policy Hub</h1>
-          <p className="text-muted-foreground mt-1">Company policies, handbooks and documents.</p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-          <div className="relative w-full sm:w-[250px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search documents..."
-              className="pl-9 w-full"
-            />
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-20 -top-20 size-64 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-indigo-200 mb-3">
+              <FolderOpen className="size-3.5" /> {documents.length} Policy Document{documents.length !== 1 ? "s" : ""}
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Policy Hub</h1>
+            <p className="text-xs sm:text-sm text-indigo-200/80 mt-1">Company policies, employee handbooks, and official guidelines.</p>
           </div>
-          {isAdmin && (
-            <Dialog open={open} onOpenChange={setOpen}>
-              <DialogTrigger asChild>
-                <Button className="gap-2 w-full sm:w-auto shrink-0">
-                  <Plus className="size-4" /> Add Policy
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md">
-                <DialogHeader>
-                  <DialogTitle>Add New Policy</DialogTitle>
-                  <DialogDescription>Upload a document or add a text policy notice.</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={uploadDoc} className="space-y-4 pt-4">
-                  <div className="space-y-2">
-                    <Label>Title</Label>
-                    <Input name="title" placeholder="Policy Title" required />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Category</Label>
-                    <Select name="category" required defaultValue="Leave Policy">
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {categories.map(c => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Description</Label>
-                    <Textarea name="description" placeholder="Short description or policy text..." />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>File (Optional)</Label>
-                    <Input type="file" name="file" accept=".pdf,image/*" />
-                  </div>
-                  <DialogFooter>
-                    <Button type="submit" disabled={busy} className="w-full">
-                      {busy ? "Uploading..." : "Save Policy"}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
-          )}
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            <div className="relative w-full sm:w-[250px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-indigo-200" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search documents..."
+                className="pl-9 w-full bg-white/10 border-white/20 text-white placeholder:text-indigo-200/70 rounded-xl"
+              />
+            </div>
+            {isAdmin && (
+              <Dialog open={open} onOpenChange={setOpen}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2 w-full sm:w-auto shrink-0 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-black shadow-lg">
+                    <Plus className="size-4" /> Add Policy
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Add New Policy</DialogTitle>
+                    <DialogDescription>Upload a document or add a text policy notice.</DialogDescription>
+                  </DialogHeader>
+                  <form onSubmit={uploadDoc} className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label>Title</Label>
+                      <Input name="title" placeholder="Policy Title" required />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Category</Label>
+                      <Select name="category" required defaultValue="Leave Policy">
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {categories.map(c => (
+                            <SelectItem key={c} value={c}>{c}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Description</Label>
+                      <Textarea name="description" placeholder="Short description or policy text..." />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>File (Optional)</Label>
+                      <Input type="file" name="file" accept=".pdf,image/*" />
+                    </div>
+                    <DialogFooter>
+                      <Button type="submit" disabled={busy} className="w-full">
+                        {busy ? "Uploading..." : "Save Policy"}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
         </div>
       </div>
 
