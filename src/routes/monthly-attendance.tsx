@@ -843,248 +843,329 @@ function AttendancePage() {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 p-4 md:p-8">
-      {/* Header Section */}
-      <div className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <h1 className="font-display text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-            {isAuthorized ? "Team Monthly Attendance" : "My Monthly Attendance"}
-          </h1>
-        </div>
-      </div>
+    <div className="max-w-[1600px] mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 p-4 md:p-8">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
-      <Tabs defaultValue="attendance" className="w-full space-y-8 mt-6">
-        {isAuthorized && (
-          <TabsList className="bg-slate-100 dark:bg-slate-800 rounded-2xl p-1 h-auto mb-2 inline-flex flex-wrap">
-            <TabsTrigger value="attendance" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm">Monthly Attendance</TabsTrigger>
-            <TabsTrigger value="late-arrivals" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white data-[state=active]:shadow-sm text-rose-500 data-[state=active]:text-rose-600">Time-Wise Late Arrivals</TabsTrigger>
-          </TabsList>
-        )}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 border border-white/15 text-indigo-100">
+                <Calendar className="size-3.5 text-indigo-300" /> {months[Number(selMonth) - 1]} {selYear}
+              </span>
+              {isAuthorized && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-500/20 border border-indigo-400/30 text-indigo-200">
+                  <Users className="size-3.5 text-indigo-300" /> {visibleEmployees.length} Active Staff
+                </span>
+              )}
+              {targetEmployee && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/30 text-emerald-200">
+                  Viewing: {targetEmployee.full_name} ({targetEmployee.employee_code})
+                </span>
+              )}
+            </div>
 
-        <TabsContent value="attendance" className="space-y-8 m-0 focus:outline-none">
-          <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900/50 p-6 rounded-3xl border-2 border-slate-50 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none">
-            {isAuthorized && (
-              <div className="relative w-full md:w-auto md:min-w-[280px]">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                <input 
-                  placeholder="Search employee name/code..." 
-                  className="pl-12 h-12 w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl font-bold text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                  value={q}
-                  onChange={(e) => {
-                    setQ(e.target.value);
-                    setShowSuggestions(true);
-                  }}
-                  onFocus={() => setShowSuggestions(true)}
-                  onBlur={() => setShowSuggestions(false)}
-                />
+            <div>
+              <h1 className="font-display text-3xl md:text-4xl font-black tracking-tight text-white">
+                {isAuthorized ? "Team Monthly Attendance" : "My Monthly Attendance"}
+              </h1>
+              <p className="mt-1 text-sm text-indigo-200/80 font-medium">
+                {targetEmployee
+                  ? `${targetEmployee.department || "Staff"} · Monthly summary, daily logs, leaves & punctuality metrics`
+                  : "Select an employee below or export complete monthly attendance registers"}
+              </p>
+            </div>
+          </div>
 
-                {showSuggestions && suggestions.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 max-h-60 overflow-y-auto p-2 space-y-1">
-                    {suggestions.map((e: any) => (
-                      <button
-                        key={e.id}
-                        onMouseDown={() => {
-                          setSelectedEmpId(e.id);
-                          setQ(e.full_name);
-                          setShowSuggestions(false);
-                        }}
-                        className="w-full text-left px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between text-sm font-bold text-slate-700 dark:text-slate-300"
-                      >
-                        <div className="flex flex-col">
-                          <span className="font-bold">{e.full_name}</span>
-                          <span className="text-[10px] text-muted-foreground font-medium">{e.department}</span>
-                        </div>
-                        <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg text-muted-foreground font-mono">
-                          {e.employee_code}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {isAuthorized && (
-              <div className="relative w-full md:w-auto md:min-w-[240px]">
-                <Users className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                <Select value={selectedEmpId} onValueChange={setSelectedEmpId}>
-                  <SelectTrigger className="pl-12 h-12 w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl font-bold">
-                    <SelectValue placeholder="Select Employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {visibleEmployees.filter((e: any) => 
-                      !q || e.full_name?.toLowerCase().includes(q.toLowerCase()) || e.employee_code?.toLowerCase().includes(q.toLowerCase())
-                    ).map((e: any) => (
-                      <SelectItem key={e.id} value={e.id}>{e.full_name} ({e.employee_code})</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {isAuthorized && (
-              <div className="relative w-full md:w-auto md:min-w-[180px]">
-                <Select value={selectedDept} onValueChange={setSelectedDept}>
-                  <SelectTrigger className="h-12 w-full bg-slate-50 dark:bg-slate-800 border-none rounded-xl font-bold">
-                    <SelectValue placeholder="Select Department" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Departments</SelectItem>
-                    {departments.map((d: any) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-           <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 rounded-xl px-2 h-12 w-full md:w-auto justify-between md:justify-start">
-             <div className="flex items-center">
-               <Calendar className="size-4 text-muted-foreground mr-2" />
-               <Select value={selMonth} onValueChange={setSelMonth}>
-                 <SelectTrigger className="w-[120px] border-none bg-transparent font-bold shadow-none">
-                   <SelectValue />
-                 </SelectTrigger>
-                 <SelectContent>
-                   {months.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}
-                 </SelectContent>
-               </Select>
-             </div>
-             <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
-             <Select value={selYear} onValueChange={setSelYear}>
-               <SelectTrigger className="w-[100px] border-none bg-transparent font-bold shadow-none">
-                 <SelectValue />
-               </SelectTrigger>
-               <SelectContent>
-                 {(availableYears as number[]).map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-               </SelectContent>
-             </Select>
-           </div>
-
-           <Button 
-            variant="ghost" 
-            onClick={() => { 
-              setSelectedEmpId(""); 
-              setSelectedDept("all"); 
-              setSelMonth(String(new Date().getMonth() + 1)); 
-              setQ(""); 
-              setShowSuggestions(false); 
-            }}
-            className="h-12 w-full md:w-auto px-6 rounded-xl font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-           >
-             Clear Filters
-           </Button>
-
-           <Button
+          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+            <Button
               variant="outline"
               onClick={downloadMonthlyAttendanceReport}
               disabled={downloadingReport}
-              className="h-12 w-full md:w-auto px-6 rounded-xl font-bold text-green-600 border-green-200 dark:border-green-800 hover:bg-green-50 dark:hover:bg-green-500/10 flex items-center gap-2 shadow-sm"
+              className="h-11 px-4 rounded-xl text-sm font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-400/30 hover:text-white flex items-center gap-2 flex-1 sm:flex-initial"
             >
               <FileSpreadsheet className={cn("size-4", downloadingReport && "animate-spin")} />
               Export Summary Excel
             </Button>
-
             <Button
               variant="outline"
               onClick={downloadDetailedAttendanceReport}
               disabled={downloadingDetailed}
-              className="h-12 w-full md:w-auto px-6 rounded-xl font-bold text-indigo-600 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 flex items-center gap-2 shadow-sm"
+              className="h-11 px-4 rounded-xl text-sm font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white flex items-center gap-2 flex-1 sm:flex-initial"
             >
               <Download className={cn("size-4", downloadingDetailed && "animate-spin")} />
               Export Detailed Logs
             </Button>
-
-            <div className="flex flex-wrap items-center gap-4 w-full md:w-auto md:ml-auto justify-center md:justify-end text-[10px] font-black uppercase tracking-widest text-muted-foreground pt-2 md:pt-0">
-               <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-green-500" /> Working Day</span>
-               <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-amber-500" /> Holiday</span>
-               <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-slate-400" /> Weekend</span>
-               <span className="flex items-center gap-1.5"><div className="size-2 rounded-full bg-rose-500" /> Leave</span>
-            </div>
-         </div>
-
-      {/* Selected Employee Profile Card */}
-      {targetEmployee && (
-        <div className="bg-gradient-to-r from-indigo-600 to-blue-700 rounded-[32px] p-8 text-white shadow-2xl shadow-indigo-500/20 relative overflow-hidden group">
-           <div className="absolute top-0 right-0 p-10 opacity-10 group-hover:opacity-20 transition-all group-hover:scale-110">
-             <Users className="size-32" />
-           </div>
-           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-2">
-                 <p className="text-[10px] font-black uppercase tracking-[0.3em] text-indigo-200/80">Employee Information</p>
-                 <div className="flex items-center gap-4">
-                    <div className="size-16 rounded-2xl bg-white/10 backdrop-blur-xl flex items-center justify-center border border-white/20">
-                       <span className="text-2xl font-black">{targetEmployee.full_name?.charAt(0)}</span>
-                    </div>
-                    <div>
-                       <h2 className="text-3xl font-black tracking-tight">{targetEmployee.full_name}</h2>
-                       <div className="flex items-center gap-3 mt-1">
-                          <span className="px-3 py-0.5 rounded-full bg-white/10 text-[10px] font-black uppercase tracking-widest border border-white/10">{targetEmployee.employee_code}</span>
-                          <span className="px-3 py-0.5 rounded-full bg-indigo-500/40 text-[10px] font-black uppercase tracking-widest border border-white/10">{targetEmployee.department}</span>
-                       </div>
-                    </div>
-                 </div>
-              </div>
-              <div className="flex gap-4">
-                 <div className="text-right">
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-200/80">Reporting Period</p>
-                    <p className="text-xl font-black">{months[Number(selMonth)-1]} {selYear}</p>
-                 </div>
-              </div>
-           </div>
+          </div>
         </div>
-      )}
 
-      {/* Analytics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <PremiumStatCard 
-          label="PROD. HRS FOR CURRENT MONTH"
-          value={`${monthlyMetrics?.totalProdHours.toFixed(0) || 0} hrs`}
-          subtext={`${summaryStats.workingDays} working days`}
-          icon={TrendingUp}
-          color="indigo"
-          progress={(monthlyMetrics?.totalProdHours || 0) / 160 * 100}
-        />
-        <PremiumStatCard 
-          label="BEGINNING YOUR DAY FOR MONTH"
-          value={`${monthlyMetrics?.punctuality.toFixed(0) || 100}%`}
-          subtext={`${summaryStats.workingDays}/${summaryStats.workingDays} On time`}
-          icon={CheckCircle2}
-          color="green"
-          progress={monthlyMetrics?.punctuality || 100}
-        />
-        <PremiumStatCard 
-          label="BREAK HOURS FOR CURRENT MONTH"
-          value={`${monthlyMetrics?.breakPercentage.toFixed(1) || 0}%`}
-          subtext={`(${monthlyMetrics?.totalBreakHours.toFixed(1) || 0}h Total)`}
-          icon={Coffee}
-          color="amber"
-          progress={monthlyMetrics?.breakPercentage || 0}
-        />
+        {/* 4 Glass KPI Badges */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Prod. Hours</span>
+              <TrendingUp className="size-4 text-indigo-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {monthlyMetrics?.totalProdHours.toFixed(0) || 0} <span className="text-sm font-bold text-indigo-200">hrs</span>
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {summaryStats.workingDays} working days
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-indigo-400 rounded-full transition-all duration-700" style={{ width: `${Math.min(100, ((monthlyMetrics?.totalProdHours || 0) / 160) * 100)}%` }} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Punctuality</span>
+              <CheckCircle2 className="size-4 text-emerald-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {monthlyMetrics?.punctuality.toFixed(0) || 100}%
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {monthlyMetrics?.lateArrivals || 0} late · {monthlyMetrics?.earlyDepartures || 0} early
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-emerald-400 rounded-full transition-all duration-700" style={{ width: `${Math.min(100, monthlyMetrics?.punctuality || 100)}%` }} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Break Time</span>
+              <Coffee className="size-4 text-amber-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {monthlyMetrics?.breakPercentage.toFixed(1) || 0}%
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {monthlyMetrics?.totalBreakHours.toFixed(1) || 0}h total breaks
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-amber-400 rounded-full transition-all duration-700" style={{ width: `${Math.min(100, monthlyMetrics?.breakPercentage || 0)}%` }} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200">Days Present</span>
+              <Calendar className="size-4 text-sky-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {summaryStats.workingDays}/{Math.max(0, summaryStats.expectedWorkingDays - summaryStats.leaveDays)}
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {summaryStats.leaveDays} leave · {monthlyMetrics?.missedPunches || 0} missed punch
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-sky-400 rounded-full transition-all duration-700"
+                style={{
+                  width: `${
+                    summaryStats.expectedWorkingDays - summaryStats.leaveDays > 0
+                      ? Math.min(100, (summaryStats.workingDays / (summaryStats.expectedWorkingDays - summaryStats.leaveDays)) * 100)
+                      : 100
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
       </div>
 
+      <Tabs defaultValue="attendance" className="w-full space-y-6">
+        {isAuthorized && (
+          <TabsList className="bg-slate-100 dark:bg-slate-800 rounded-2xl p-1 h-auto inline-flex flex-wrap">
+            <TabsTrigger value="attendance" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm">Monthly Attendance</TabsTrigger>
+            <TabsTrigger value="late-arrivals" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm text-rose-500 data-[state=active]:text-rose-600">Time-Wise Late Arrivals</TabsTrigger>
+          </TabsList>
+        )}
 
+        <TabsContent value="attendance" className="space-y-6 m-0 focus:outline-none">
+          {/* Clean Filter & Employee Workspace Bar */}
+          <div className="bg-white dark:bg-slate-900 p-4 md:p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              {isAuthorized && (
+                <div className="relative w-full md:w-auto md:min-w-[260px] flex-1">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                  <input
+                    placeholder="Search employee name/code..."
+                    className="pl-10 pr-4 h-10 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium text-sm outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all"
+                    value={q}
+                    onChange={(e) => {
+                      setQ(e.target.value);
+                      setShowSuggestions(true);
+                    }}
+                    onFocus={() => setShowSuggestions(true)}
+                    onBlur={() => setShowSuggestions(false)}
+                  />
 
-      {/* Summary Table */}
-      <div className="rounded-3xl border-2 border-slate-50 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
-        <div className="bg-slate-50/50 dark:bg-slate-800/50 px-8 py-4 border-b dark:border-slate-800">
-           <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">SUMMARY OF {months[Number(selMonth)-1].toUpperCase()} {selYear}</h3>
-         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 divide-x divide-y dark:divide-slate-800">
-           <SummaryItem 
-             label="Employee Working Days / Total Working Days" 
-             value={`${summaryStats.workingDays}/${summaryStats.expectedWorkingDays - summaryStats.leaveDays}`} 
-           />
-           <SummaryItem label="Leave Days" value={String(summaryStats.leaveDays)} />
-           <SummaryItem label="Leave to be Considered" value={String(summaryStats.leaveToConsider)} color="text-red-500" />
-           <SummaryItem 
-             label="Actual Hours / Expected Hours" 
-             value={`${monthlyMetrics?.totalProdHours.toFixed(1) || 0} / ${((summaryStats.expectedWorkingDays - summaryStats.leaveDays) * 9).toFixed(1)}`} 
-           />
+                  {showSuggestions && suggestions.length > 0 && (
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 max-h-60 overflow-y-auto p-2 space-y-1">
+                      {suggestions.map((e: any) => (
+                        <button
+                          key={e.id}
+                          onMouseDown={() => {
+                            setSelectedEmpId(e.id);
+                            setQ(e.full_name);
+                            setShowSuggestions(false);
+                          }}
+                          className="w-full text-left px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between text-sm font-bold text-slate-700 dark:text-slate-300"
+                        >
+                          <div className="flex flex-col">
+                            <span className="font-bold">{e.full_name}</span>
+                            <span className="text-[10px] text-muted-foreground font-medium">{e.department}</span>
+                          </div>
+                          <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg text-muted-foreground font-mono">
+                            {e.employee_code}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isAuthorized && (
+                <div className="relative w-full md:w-auto md:min-w-[230px]">
+                  <Users className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                  <Select value={selectedEmpId} onValueChange={setSelectedEmpId}>
+                    <SelectTrigger className="pl-10 h-10 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-sm">
+                      <SelectValue placeholder="Select Employee" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {visibleEmployees.filter((e: any) =>
+                        !q || e.full_name?.toLowerCase().includes(q.toLowerCase()) || e.employee_code?.toLowerCase().includes(q.toLowerCase())
+                      ).map((e: any) => (
+                        <SelectItem key={e.id} value={e.id}>{e.full_name} ({e.employee_code})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {isAuthorized && (
+                <div className="relative w-full md:w-auto md:min-w-[180px]">
+                  <Select value={selectedDept} onValueChange={setSelectedDept}>
+                    <SelectTrigger className="h-10 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-sm">
+                      <SelectValue placeholder="Select Department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Departments</SelectItem>
+                      {departments.map((d: any) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 h-10 w-full md:w-auto justify-between md:justify-start">
+                <div className="flex items-center">
+                  <Calendar className="size-4 text-muted-foreground mr-1.5" />
+                  <Select value={selMonth} onValueChange={setSelMonth}>
+                    <SelectTrigger className="w-[115px] h-8 border-none bg-transparent font-semibold text-sm shadow-none">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {months.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="w-px h-4 bg-slate-200 dark:bg-slate-700" />
+                <Select value={selYear} onValueChange={setSelYear}>
+                  <SelectTrigger className="w-[85px] h-8 border-none bg-transparent font-semibold text-sm shadow-none">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(availableYears as number[]).map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setSelectedEmpId("");
+                  setSelectedDept("all");
+                  setSelMonth(String(new Date().getMonth() + 1));
+                  setQ("");
+                  setShowSuggestions(false);
+                }}
+                className="h-10 w-full md:w-auto px-4 rounded-xl font-bold text-sm text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+              >
+                Clear Filters
+              </Button>
+            </div>
+
+            {/* Selected Employee Strip + Status Legend */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              {targetEmployee ? (
+                <div className="flex items-center gap-3">
+                  <div className="size-9 rounded-xl bg-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+                    {targetEmployee.full_name?.charAt(0)}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-slate-900 dark:text-white">{targetEmployee.full_name}</span>
+                    <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      {targetEmployee.employee_code}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      {targetEmployee.department}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <span className="text-xs font-medium text-muted-foreground">No employee selected</span>
+              )}
+
+              <div className="flex flex-wrap items-center gap-4 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-green-500" /> Working Day</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-amber-500" /> Holiday</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-slate-400" /> Weekend</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-rose-500" /> Leave</span>
+              </div>
+            </div>
+          </div>
+
+      {/* Monthly Summary Card */}
+      <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <div className="bg-slate-50/80 dark:bg-slate-800/50 px-6 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+          <h3 className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-600 dark:text-slate-300">
+            Summary of {months[Number(selMonth) - 1]} {selYear}
+          </h3>
+          <span className="text-[11px] font-semibold text-muted-foreground">
+            {summaryStats.workingDays} active of {Math.max(0, summaryStats.expectedWorkingDays - summaryStats.leaveDays)} expected days
+          </span>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 divide-x divide-y dark:divide-slate-800 border-t dark:border-slate-800">
-           <SummaryItem label="Total Holidays" value={String(summaryStats.totalHolidays)} />
-           <SummaryItem label="Late Arrivals" value={String(monthlyMetrics?.lateArrivals || 0)} color="text-amber-500" />
-           <SummaryItem label="Early Departures" value={String(monthlyMetrics?.earlyDepartures || 0)} color="text-orange-500" />
-           <SummaryItem label="Missed Punches" value={String(monthlyMetrics?.missedPunches || 0)} color="text-rose-600 dark:text-rose-400" />
+        <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 border-b border-slate-100 dark:border-slate-800 dark:divide-slate-800">
+          <SummaryItem
+            label="Worked / Working Days"
+            value={`${summaryStats.workingDays} / ${summaryStats.expectedWorkingDays - summaryStats.leaveDays}`}
+          />
+          <SummaryItem label="Leave Days" value={String(summaryStats.leaveDays)} />
+          <SummaryItem label="Leave to Consider" value={String(summaryStats.leaveToConsider)} color="text-rose-600 dark:text-rose-400" />
+          <SummaryItem
+            label="Actual / Expected Hours"
+            value={`${monthlyMetrics?.totalProdHours.toFixed(1) || 0}h / ${((summaryStats.expectedWorkingDays - summaryStats.leaveDays) * 9).toFixed(1)}h`}
+          />
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 dark:divide-slate-800">
+          <SummaryItem label="Total Holidays" value={String(summaryStats.totalHolidays)} />
+          <SummaryItem label="Late Arrivals" value={String(monthlyMetrics?.lateArrivals || 0)} color="text-amber-600 dark:text-amber-400" />
+          <SummaryItem label="Early Departures" value={String(monthlyMetrics?.earlyDepartures || 0)} color="text-orange-600 dark:text-orange-400" />
+          <SummaryItem label="Missed Punches" value={String(monthlyMetrics?.missedPunches || 0)} color="text-rose-600 dark:text-rose-400" />
         </div>
       </div>
 
@@ -1592,42 +1673,11 @@ function AttendancePage() {
   );
 }
 
-function PremiumStatCard({ label, value, subtext, icon: Icon, color, progress }: any) {
-  const colors: Record<string, string> = {
-    indigo: "from-indigo-500 to-blue-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/5 shadow-indigo-100 dark:shadow-none",
-    green: "from-green-500 to-teal-600 text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-500/5 shadow-green-100 dark:shadow-none",
-    amber: "from-amber-500 to-orange-600 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/5 shadow-amber-100 dark:shadow-none",
-  };
-
-  return (
-    <div className={cn("rounded-[32px] p-8 bg-white dark:bg-slate-900 border-2 border-slate-50 dark:border-slate-800 shadow-xl dark:shadow-none transition-all hover:shadow-2xl dark:hover:bg-slate-800/50 hover:-translate-y-1 group relative overflow-hidden", colors[color].split(' ').slice(4).join(' '))}>
-      <div className="absolute top-0 right-0 p-6 opacity-10 group-hover:opacity-20 transition-all group-hover:scale-110">
-        <Icon className="size-20" />
-      </div>
-      <div className="relative z-10 space-y-6">
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/80">{label}</p>
-        <div>
-          <h3 className="text-4xl font-black tracking-tighter text-slate-900 dark:text-white group-hover:text-primary transition-colors">{value}</h3>
-          <p className="text-xs font-bold text-muted-foreground mt-1 flex items-center gap-2">
-            {subtext}
-          </p>
-        </div>
-        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-          <div 
-            className={cn("h-full rounded-full transition-all duration-1000 bg-gradient-to-r", colors[color].split(' ').slice(0, 2).join(' '))}
-            style={{ width: `${Math.min(100, progress)}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function SummaryItem({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="p-6 flex flex-col gap-1">
-      <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">{label}</p>
-      <p className={cn("text-lg font-black tracking-tight", color || "text-slate-900 dark:text-white")}>{value}</p>
+    <div className="p-4 md:p-5 flex flex-col gap-1">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">{label}</p>
+      <p className={cn("text-lg font-black tracking-tight tabular-nums", color || "text-slate-900 dark:text-white")}>{value}</p>
     </div>
   );
 }

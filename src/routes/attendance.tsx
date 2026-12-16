@@ -671,120 +671,73 @@ function AttendancePage() {
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-      {/* Header Section */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-             <h1 className="font-display text-5xl font-black tracking-tight text-foreground">My Attendance</h1>
-             {isMarketing && (
-               <span className="px-4 py-1.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-black uppercase tracking-[0.2em] flex items-center gap-2 border border-amber-200/50 shadow-sm">
-                  <Plane className="size-3" /> Field Mode
-               </span>
-             )}
-          </div>
-          <div className="flex flex-col gap-1">
-            <p className="text-xl font-black text-green-500 flex items-center gap-2">
-              Today's Production <span className="tabular-nums">{isCheckedIn ? elapsed : "00:00:00"} hrs</span>
-            </p>
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-              Regular Shift Timings <span className="text-foreground">09:30 AM ↔ 07:00 PM</span>
-            </p>
-          </div>
-        </div>
+    <div className="max-w-[1400px] mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* Style 1: Dark Indigo Hero Command Banner */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-xl border border-indigo-900/40 relative overflow-hidden">
+        <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
-        <div className="flex flex-wrap items-center gap-3 w-full">
-           <Select value={selMonth} onValueChange={setSelMonth}>
-             <SelectTrigger className="w-[120px] sm:w-[140px] h-12 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-2 border-slate-100 dark:border-slate-800 rounded-2xl font-bold shadow-sm">
-               <SelectValue />
-             </SelectTrigger>
-             <SelectContent>
-               <SelectItem value="all">All Months</SelectItem>
-               {months.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}
-             </SelectContent>
-           </Select>
-           <Select value={selYear} onValueChange={setSelYear}>
-             <SelectTrigger className="w-[100px] sm:w-[110px] h-12 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-2 border-slate-100 dark:border-slate-800 rounded-2xl font-bold shadow-sm">
-               <SelectValue />
-             </SelectTrigger>
-               <SelectContent>
-               <SelectItem value="all">All Years</SelectItem>
-               {(availableYears as number[]).map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-             </SelectContent>
-           </Select>
-           <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <input 
-                placeholder="Search logs..." 
-                className="pl-12 h-12 w-full lg:w-[240px] bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-2 border-slate-100 dark:border-slate-800 rounded-2xl font-medium shadow-sm outline-none focus:ring-2 focus:ring-primary/20 transition-all text-sm"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-              />
-           </div>
-        </div>
-      </div>
-
-      {/* Analytics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <PremiumStatCard 
-          label="PROD. HRS FOR CURRENT MONTH"
-          value={`${monthlyMetrics?.totalProdHours.toFixed(0) || 0} hrs`}
-          subtext={`${monthlyMetrics?.workingDays || 0} working days`}
-          icon={TrendingUp}
-          color="indigo"
-          progress={(monthlyMetrics?.totalProdHours || 0) / 160 * 100}
-        />
-        <PremiumStatCard 
-          label="BEGINNING YOUR DAY FOR MONTH"
-          value={`${monthlyMetrics?.punctuality.toFixed(0) || 100}%`}
-          subtext={`${monthlyMetrics?.workingDays || 0}/${monthlyMetrics?.workingDays || 0} On time`}
-          icon={CheckCircle2}
-          color="green"
-          progress={monthlyMetrics?.punctuality || 100}
-        />
-        <PremiumStatCard 
-          label="BREAK HOURS FOR CURRENT MONTH"
-          value={`${monthlyMetrics?.breakPercentage.toFixed(1) || 0}%`}
-          subtext={`(${monthlyMetrics?.totalBreakHours.toFixed(1) || 0}h Total)`}
-          icon={Coffee}
-          color="amber"
-          progress={monthlyMetrics?.breakPercentage || 0}
-        />
-      </div>
-
-      {/* Punch Controls */}
-      {selMonth === String(new Date().getMonth() + 1) && (
-        <div className="p-8 rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-200 dark:border-transparent flex flex-col md:flex-row items-center justify-between gap-8 shadow-sm dark:shadow-2xl dark:shadow-indigo-500/20 relative overflow-hidden group">
-          <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 dark:from-indigo-500/10 to-transparent opacity-50" />
-          <div className="relative z-10 flex items-center gap-6">
-            <div className={cn("size-20 rounded-2xl flex items-center justify-center border-2 border-slate-100 dark:border-white/10", isCheckedIn ? "bg-green-500" : "bg-indigo-500 shadow-lg shadow-indigo-500/40")}>
-              <Clock className={cn("size-10 text-white", isCheckedIn && "animate-pulse")} />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className={cn(
+                "inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border",
+                isCheckedIn
+                  ? "bg-emerald-500/20 border-emerald-400/30 text-emerald-300"
+                  : "bg-white/10 border-white/15 text-indigo-200"
+              )}>
+                <span className={cn("size-2 rounded-full", isCheckedIn ? "bg-emerald-400 animate-pulse" : "bg-slate-400")} />
+                {isCheckedIn ? "Currently Clocked In" : "Ready for Shift"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 border border-white/15 text-indigo-100">
+                <Clock className="size-3.5 text-indigo-300" /> Shift: 09:30 AM – 07:00 PM
+              </span>
+              {isMarketing && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-[11px] font-bold uppercase tracking-wider border border-amber-400/30">
+                  <Plane className="size-3.5" /> Field Mode
+                </span>
+              )}
             </div>
+
             <div>
-              <h3 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">{isCheckedIn ? "You are currently Clocked In" : "Ready to start your day?"}</h3>
-              <p className="text-slate-500 dark:text-indigo-200/70 font-medium">Capture your location and start your work timer.</p>
+              <h1 className="font-display text-3xl md:text-4xl font-black tracking-tight text-white">
+                My Attendance
+              </h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="text-indigo-200/80 font-medium">
+                  Today&apos;s Production:{" "}
+                  <span className="text-emerald-400 font-black tabular-nums text-base">
+                    {isCheckedIn ? elapsed : "00:00:00"} hrs
+                  </span>
+                </span>
+                <span className="hidden sm:inline text-white/20">|</span>
+                <span className="text-indigo-200/70 text-xs font-medium">
+                  Capture your check-in via GPS or office QR scanner
+                </span>
+              </div>
             </div>
           </div>
-          <div className="relative z-10 flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
+
+          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
             {isCheckedIn ? (
-              <Button 
-                onClick={() => punch("out")} 
-                size="lg" 
-                variant="destructive" 
+              <Button
+                onClick={() => punch("out")}
+                size="lg"
+                variant="destructive"
                 disabled={isPunching}
-                className="h-16 px-6 rounded-2xl text-lg font-black gap-3 shadow-xl shadow-red-500/40 w-full md:w-auto"
+                className="h-12 px-5 rounded-xl text-sm font-black gap-2.5 shadow-lg shadow-rose-500/30 bg-rose-600 hover:bg-rose-700 flex-1 sm:flex-initial"
               >
-                {isPunching ? <div className="size-5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Square className="size-6 fill-current" />}
+                {isPunching ? <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Square className="size-4 fill-current" />}
                 {isPunching ? "Checking out..." : "End Shift"}
               </Button>
             ) : (
-              <Button 
-                onClick={() => punch("in")} 
-                size="lg" 
+              <Button
+                onClick={() => punch("in")}
+                size="lg"
                 disabled={isPunching}
-                className="h-16 px-6 rounded-2xl text-lg font-black gap-3 shadow-xl shadow-indigo-500/40 bg-indigo-500 hover:bg-indigo-600 w-full md:w-auto"
+                className="h-12 px-5 rounded-xl text-sm font-black gap-2.5 shadow-lg shadow-indigo-500/30 bg-indigo-500 hover:bg-indigo-400 text-white flex-1 sm:flex-initial"
               >
-                {isPunching ? <div className="size-5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Play className="size-6 fill-current" />}
+                {isPunching ? <div className="size-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <Play className="size-4 fill-current" />}
                 {isPunching ? "Checking in..." : "Check In"}
               </Button>
             )}
@@ -792,157 +745,283 @@ function AttendancePage() {
               onClick={() => setIsScannerOpen(true)}
               size="lg"
               variant="outline"
-              className="h-16 px-6 rounded-2xl text-lg font-black gap-3 w-full md:w-auto border-2 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="h-12 px-4 rounded-xl text-sm font-bold gap-2 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white flex-1 sm:flex-initial"
             >
-              <Scan className="size-6" /> Scan Office QR
+              <Scan className="size-4" /> Scan Office QR
             </Button>
             {canRequestManual && (
               <Button
                 onClick={() => setIsManualPunchOpen(true)}
                 size="lg"
                 variant="secondary"
-                className="h-16 px-6 rounded-2xl text-lg font-black gap-3 w-full md:w-auto"
+                className="h-12 px-4 rounded-xl text-sm font-bold gap-2 bg-white/15 hover:bg-white/25 text-white border border-white/15 flex-1 sm:flex-initial"
               >
-                <Timer className="size-6" /> Manual Punch
+                <Timer className="size-4" /> Manual Punch
               </Button>
             )}
           </div>
-          
-          <Dialog open={isManualPunchOpen} onOpenChange={setIsManualPunchOpen}>
-            <DialogContent className="max-w-md rounded-[2rem] border-2 border-primary/5 shadow-2xl p-0 overflow-hidden">
-              <div className="p-8 pb-4">
-                <DialogHeader>
-                  <DialogTitle className="text-2xl font-black tracking-tight">Request Manual Punch</DialogTitle>
-                </DialogHeader>
-                <p className="text-xs text-muted-foreground font-medium mt-2">
-                  You have used {manualRequestCount} of 2 manual punches this month.
-                </p>
-              </div>
-              <form onSubmit={handleManualPunchSubmit} className="flex flex-col flex-1">
-                <div className="px-8 pb-6 space-y-4">
-                  <div className="space-y-1.5">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date</label>
-                    <Input name="date" type="date" required className="h-12 rounded-xl border-2" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Check-in Time</label>
-                      <Input name="checkIn" type="text" placeholder="e.g. 09:30 AM" className="h-12 rounded-xl border-2" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Check-out Time</label>
-                      <Input name="checkOut" type="text" placeholder="e.g. 06:30 PM" className="h-12 rounded-xl border-2" />
-                    </div>
-                  </div>
-                  <p className="text-[9px] text-muted-foreground font-semibold">Note: Leave time blank if not applicable (e.g. forgot check-out only).</p>
-                  <div className="space-y-1.5 pt-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Reason</label>
-                    <Textarea name="reason" required placeholder="Reason for missing regular punch..." className="rounded-xl border-2 min-h-[80px]" />
-                  </div>
-                </div>
-                <div className="px-8 py-5 border-t bg-muted/10">
-                  <Button type="submit" disabled={isPunching} className="w-full h-12 rounded-xl font-black">
-                    {isPunching ? "Submitting..." : "Submit Request"}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={isSelfieModalOpen} onOpenChange={(open) => {
-            if (!open) setSelfieSrc(null);
-            setIsSelfieModalOpen(open);
-          }}>
-            <DialogContent className="max-w-md rounded-[2rem] border-2 border-indigo-500/20 shadow-2xl p-0 overflow-hidden bg-slate-950 text-white">
-              <div className="p-6 pb-2 text-center">
-                <DialogTitle className="text-2xl font-black tracking-tight flex items-center justify-center gap-2">
-                  <Scan className="size-6 text-indigo-400" /> Identity Verification
-                </DialogTitle>
-                <p className="text-sm text-slate-400 font-medium mt-2">
-                  Your profile requires a live photo to punch in. Please face the camera.
-                </p>
-              </div>
-              <div className="px-6 py-4 flex flex-col items-center">
-                <div className="w-full aspect-square rounded-[2rem] overflow-hidden border-4 border-slate-800 bg-black relative">
-                  {!selfieSrc ? (
-                    <Webcam
-                      audio={false}
-                      ref={webcamRef}
-                      screenshotFormat="image/jpeg"
-                      videoConstraints={{ facingMode: "user" }}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <img src={selfieSrc} alt="Selfie Capture" className="w-full h-full object-cover" />
-                  )}
-                  {!selfieSrc && (
-                    <div className="absolute inset-0 border-[6px] border-indigo-500/30 rounded-[2rem] pointer-events-none" />
-                  )}
-                </div>
-              </div>
-              <div className="p-6 pt-2 flex gap-3">
-                {!selfieSrc ? (
-                  <Button 
-                    onClick={() => {
-                      const imageSrc = webcamRef.current?.getScreenshot();
-                      if (imageSrc) setSelfieSrc(imageSrc);
-                    }} 
-                    className="w-full h-14 rounded-xl font-black text-lg bg-indigo-500 hover:bg-indigo-600 shadow-lg shadow-indigo-500/20"
-                  >
-                    Capture Photo
-                  </Button>
-                ) : (
-                  <>
-                    <Button 
-                      onClick={() => setSelfieSrc(null)} 
-                      variant="outline" 
-                      className="flex-1 h-14 rounded-xl font-black border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"
-                      disabled={isPunchingWithSelfie}
-                    >
-                      Retake
-                    </Button>
-                    <Button 
-                      onClick={async () => {
-                        setIsPunchingWithSelfie(true);
-                        await punch(isCheckedIn ? "out" : "in");
-                        setIsPunchingWithSelfie(false);
-                      }} 
-                      className="flex-[2] h-14 rounded-xl font-black bg-green-500 hover:bg-green-600 shadow-lg shadow-green-500/20 text-white"
-                      disabled={isPunchingWithSelfie}
-                    >
-                      {isPunchingWithSelfie ? "Verifying..." : isCheckedIn ? "Confirm & End Shift" : "Confirm & Punch In"}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
         </div>
-      )}
 
-      {/* Summary Table */}
-      {!(selMonth === "all" || selYear === "all") && (
-        <div className="rounded-3xl border-2 border-slate-50 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-none overflow-hidden">
-          <div className="bg-slate-50/50 dark:bg-slate-800/50 px-8 py-4 border-b dark:border-slate-800">
-             <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">SUMMARY OF {months[Number(selMonth)-1]?.toUpperCase()} {selYear}</h3>
-           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 divide-x divide-y dark:divide-slate-800">
-             <SummaryItem 
-               label="Employee Working Days / Total Working Days" 
-               value={`${summaryStats.workingDays}/${summaryStats.expectedWorkingDays - summaryStats.leaveDays}`} 
-             />
-             <SummaryItem label="Leave Days" value={String(summaryStats.leaveDays)} />
-             <SummaryItem label="Leave to be Considered" value={String(summaryStats.leaveToConsider)} color="text-red-500" />
-             <SummaryItem 
-               label="Actual Hours / Expected Hours" 
-               value={`${monthlyMetrics?.totalProdHours.toFixed(1) || 0} / ${((summaryStats.expectedWorkingDays - summaryStats.leaveDays) * 9).toFixed(1)}`} 
-             />
+        {/* 4 Glass KPI Badges */}
+        <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Prod. Hours</span>
+              <TrendingUp className="size-4 text-indigo-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {monthlyMetrics?.totalProdHours.toFixed(0) || 0} <span className="text-sm font-bold text-indigo-200">hrs</span>
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {monthlyMetrics?.workingDays || 0} working days
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-indigo-400 rounded-full transition-all duration-700" style={{ width: `${Math.min(100, ((monthlyMetrics?.totalProdHours || 0) / 160) * 100)}%` }} />
+            </div>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 divide-x divide-y dark:divide-slate-800 border-t dark:border-slate-800">
-             <SummaryItem label="Total Holidays" value={String(summaryStats.totalHolidays)} />
-             <SummaryItem label="Late Arrivals" value={String(monthlyMetrics?.lateArrivals || 0)} color="text-amber-500" />
-             <SummaryItem label="Early Departures" value={String(monthlyMetrics?.earlyDepartures || 0)} color="text-orange-500" />
-             <SummaryItem label="Missed Punches" value={String(monthlyMetrics?.missedPunches || 0)} color="text-rose-600 dark:text-rose-400" />
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Punctuality</span>
+              <CheckCircle2 className="size-4 text-emerald-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {monthlyMetrics?.punctuality.toFixed(0) || 100}%
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {monthlyMetrics?.lateArrivals || 0} late · {monthlyMetrics?.earlyDepartures || 0} early
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-emerald-400 rounded-full transition-all duration-700" style={{ width: `${Math.min(100, monthlyMetrics?.punctuality || 100)}%` }} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Break Time</span>
+              <Coffee className="size-4 text-amber-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {monthlyMetrics?.breakPercentage.toFixed(1) || 0}%
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {monthlyMetrics?.totalBreakHours.toFixed(1) || 0}h total breaks
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div className="h-full bg-amber-400 rounded-full transition-all duration-700" style={{ width: `${Math.min(100, monthlyMetrics?.breakPercentage || 0)}%` }} />
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200">Attendance</span>
+              <Calendar className="size-4 text-sky-300" />
+            </div>
+            <div>
+              <p className="text-2xl md:text-3xl font-black tracking-tight tabular-nums text-white">
+                {!(selMonth === "all" || selYear === "all")
+                  ? `${summaryStats.workingDays}/${Math.max(0, summaryStats.expectedWorkingDays - summaryStats.leaveDays)}`
+                  : `${monthlyMetrics?.workingDays || 0}d`}
+              </p>
+              <p className="text-[11px] font-medium text-indigo-200/80 mt-0.5">
+                {summaryStats.leaveDays} leave · {monthlyMetrics?.missedPunches || 0} missed punch
+              </p>
+            </div>
+            <div className="h-1 w-full bg-white/10 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-sky-400 rounded-full transition-all duration-700"
+                style={{
+                  width: `${
+                    !(selMonth === "all" || selYear === "all") && summaryStats.expectedWorkingDays - summaryStats.leaveDays > 0
+                      ? Math.min(100, (summaryStats.workingDays / (summaryStats.expectedWorkingDays - summaryStats.leaveDays)) * 100)
+                      : 100
+                  }%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Dialogs for Manual Punch & Identity Verification */}
+      <Dialog open={isManualPunchOpen} onOpenChange={setIsManualPunchOpen}>
+        <DialogContent className="max-w-md rounded-[2rem] border-2 border-primary/5 shadow-2xl p-0 overflow-hidden">
+          <div className="p-8 pb-4">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-black tracking-tight">Request Manual Punch</DialogTitle>
+            </DialogHeader>
+            <p className="text-xs text-muted-foreground font-medium mt-2">
+              You have used {manualRequestCount} of 2 manual punches this month.
+            </p>
+          </div>
+          <form onSubmit={handleManualPunchSubmit} className="flex flex-col flex-1">
+            <div className="px-8 pb-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date</label>
+                <Input name="date" type="date" required className="h-12 rounded-xl border-2" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Check-in Time</label>
+                  <Input name="checkIn" type="text" placeholder="e.g. 09:30 AM" className="h-12 rounded-xl border-2" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Check-out Time</label>
+                  <Input name="checkOut" type="text" placeholder="e.g. 06:30 PM" className="h-12 rounded-xl border-2" />
+                </div>
+              </div>
+              <p className="text-[9px] text-muted-foreground font-semibold">Note: Leave time blank if not applicable (e.g. forgot check-out only).</p>
+              <div className="space-y-1.5 pt-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Reason</label>
+                <Textarea name="reason" required placeholder="Reason for missing regular punch..." className="rounded-xl border-2 min-h-[80px]" />
+              </div>
+            </div>
+            <div className="px-8 py-5 border-t bg-muted/10">
+              <Button type="submit" disabled={isPunching} className="w-full h-12 rounded-xl font-black">
+                {isPunching ? "Submitting..." : "Submit Request"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isSelfieModalOpen} onOpenChange={(open) => {
+        if (!open) setSelfieSrc(null);
+        setIsSelfieModalOpen(open);
+      }}>
+        <DialogContent className="max-w-md rounded-[2rem] border-2 border-indigo-500/20 shadow-2xl p-0 overflow-hidden bg-slate-950 text-white">
+          <div className="p-6 pb-2 text-center">
+            <DialogTitle className="text-2xl font-black tracking-tight flex items-center justify-center gap-2">
+              <Scan className="size-6 text-indigo-400" /> Identity Verification
+            </DialogTitle>
+            <p className="text-sm text-slate-400 font-medium mt-2">
+              Your profile requires a live photo to punch in. Please face the camera.
+            </p>
+          </div>
+          <div className="px-6 py-4 flex flex-col items-center">
+            <div className="w-full aspect-square rounded-[2rem] overflow-hidden border-4 border-slate-800 bg-black relative">
+              {!selfieSrc ? (
+                <Webcam
+                  audio={false}
+                  ref={webcamRef}
+                  screenshotFormat="image/jpeg"
+                  videoConstraints={{ facingMode: "user" }}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <img src={selfieSrc} alt="Selfie Capture" className="w-full h-full object-cover" />
+              )}
+              {!selfieSrc && (
+                <div className="absolute inset-0 border-[6px] border-indigo-500/30 rounded-[2rem] pointer-events-none" />
+              )}
+            </div>
+          </div>
+          <div className="p-6 pt-2 flex gap-3">
+            {!selfieSrc ? (
+              <Button
+                onClick={() => {
+                  const imageSrc = webcamRef.current?.getScreenshot();
+                  if (imageSrc) setSelfieSrc(imageSrc);
+                }}
+                className="w-full h-14 rounded-xl font-black text-lg bg-indigo-500 hover:bg-indigo-600 shadow-lg shadow-indigo-500/20"
+              >
+                Capture Photo
+              </Button>
+            ) : (
+              <>
+                <Button
+                  onClick={() => setSelfieSrc(null)}
+                  variant="outline"
+                  className="flex-1 h-14 rounded-xl font-black border-slate-700 bg-slate-800 hover:bg-slate-700 text-white"
+                  disabled={isPunchingWithSelfie}
+                >
+                  Retake
+                </Button>
+                <Button
+                  onClick={async () => {
+                    setIsPunchingWithSelfie(true);
+                    await punch(isCheckedIn ? "out" : "in");
+                    setIsPunchingWithSelfie(false);
+                  }}
+                  className="flex-[2] h-14 rounded-xl font-black bg-green-500 hover:bg-green-600 shadow-lg shadow-green-500/20 text-white"
+                  disabled={isPunchingWithSelfie}
+                >
+                  {isPunchingWithSelfie ? "Verifying..." : isCheckedIn ? "Confirm & End Shift" : "Confirm & Punch In"}
+                </Button>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Clean Filter Toolbar */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Select value={selMonth} onValueChange={setSelMonth}>
+            <SelectTrigger className="w-[140px] h-10 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Months</SelectItem>
+              {months.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={selYear} onValueChange={setSelYear}>
+            <SelectTrigger className="w-[110px] h-10 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Years</SelectItem>
+              {(availableYears as number[]).map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="relative w-full sm:w-[280px]">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <input
+            placeholder="Search date, status, or remarks..."
+            className="pl-10 pr-4 h-10 w-full bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl font-medium outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all text-sm"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* Monthly Summary Card */}
+      {!(selMonth === "all" || selYear === "all") && (
+        <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <div className="bg-slate-50/80 dark:bg-slate-800/50 px-6 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <h3 className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-600 dark:text-slate-300">
+              Summary of {months[Number(selMonth) - 1]} {selYear}
+            </h3>
+            <span className="text-[11px] font-semibold text-muted-foreground">
+              {summaryStats.workingDays} active of {Math.max(0, summaryStats.expectedWorkingDays - summaryStats.leaveDays)} expected days
+            </span>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 border-b border-slate-100 dark:border-slate-800 dark:divide-slate-800">
+            <SummaryItem
+              label="Worked / Working Days"
+              value={`${summaryStats.workingDays} / ${summaryStats.expectedWorkingDays - summaryStats.leaveDays}`}
+            />
+            <SummaryItem label="Leave Days" value={String(summaryStats.leaveDays)} />
+            <SummaryItem label="Leave to Consider" value={String(summaryStats.leaveToConsider)} color="text-rose-600 dark:text-rose-400" />
+            <SummaryItem
+              label="Actual / Expected Hours"
+              value={`${monthlyMetrics?.totalProdHours.toFixed(1) || 0}h / ${((summaryStats.expectedWorkingDays - summaryStats.leaveDays) * 9).toFixed(1)}h`}
+            />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 divide-x divide-y md:divide-y-0 dark:divide-slate-800">
+            <SummaryItem label="Total Holidays" value={String(summaryStats.totalHolidays)} />
+            <SummaryItem label="Late Arrivals" value={String(monthlyMetrics?.lateArrivals || 0)} color="text-amber-600 dark:text-amber-400" />
+            <SummaryItem label="Early Departures" value={String(monthlyMetrics?.earlyDepartures || 0)} color="text-orange-600 dark:text-orange-400" />
+            <SummaryItem label="Missed Punches" value={String(monthlyMetrics?.missedPunches || 0)} color="text-rose-600 dark:text-rose-400" />
           </div>
         </div>
       )}
@@ -1557,37 +1636,6 @@ function AttendancePage() {
   );
 }
 
-function PremiumStatCard({ label, value, subtext, icon: Icon, color, progress }: any) {
-  const colors: Record<string, string> = {
-    indigo: "from-indigo-500 to-blue-600 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/5 shadow-indigo-100 dark:shadow-none",
-    green: "from-green-500 to-teal-600 text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-500/5 shadow-green-100 dark:shadow-none",
-    amber: "from-amber-500 to-orange-600 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/5 shadow-amber-100 dark:shadow-none",
-  };
-
-  return (
-    <div className={cn("rounded-[32px] p-8 bg-white dark:bg-slate-900 border-2 border-slate-50 dark:border-slate-800 shadow-xl dark:shadow-none transition-all hover:shadow-2xl dark:hover:bg-slate-800/50 hover:-translate-y-1 group relative overflow-hidden", colors[color].split(' ').slice(4).join(' '))}>
-      <div className="absolute top-0 right-0 p-6 opacity-10 group-hover:opacity-20 transition-all group-hover:scale-110">
-        <Icon className="size-20" />
-      </div>
-      <div className="relative z-10 space-y-6">
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/80">{label}</p>
-        <div>
-          <h3 className="text-4xl font-black tracking-tighter text-slate-900 dark:text-white group-hover:text-primary transition-colors">{value}</h3>
-          <p className="text-xs font-bold text-muted-foreground mt-1 flex items-center gap-2">
-            {subtext}
-          </p>
-        </div>
-        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-          <div 
-            className={cn("h-full rounded-full transition-all duration-1000 bg-gradient-to-r", colors[color].split(' ').slice(0, 2).join(' '))}
-            style={{ width: `${Math.min(100, progress)}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function formatDuration(hours: number) {
   const h = Math.floor(hours);
   const m = Math.floor((hours % 1) * 60);
@@ -1596,9 +1644,9 @@ function formatDuration(hours: number) {
 
 function SummaryItem({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="p-6 flex flex-col gap-1">
-      <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">{label}</p>
-      <p className={cn("text-lg font-black tracking-tight", color || "text-slate-900 dark:text-white")}>{value}</p>
+    <div className="p-4 md:p-5 flex flex-col gap-1">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">{label}</p>
+      <p className={cn("text-lg font-black tracking-tight tabular-nums", color || "text-slate-900 dark:text-white")}>{value}</p>
     </div>
   );
 }
