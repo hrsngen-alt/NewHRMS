@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyEmployee } from "@/hooks/useMyEmployee";
-import { Users, Clock, CalendarDays, Wallet, Play, Square, ArrowRight, Activity, TrendingUp, TrendingDown, MapPin, Award, Loader2, Plane, ShieldCheck, FileText, Download, LogOut, UserX, Scan, Zap, Megaphone, CheckSquare, Receipt, UserCog, Stethoscope } from "lucide-react";
+import { Users, Clock, CalendarDays, Wallet, Play, Square, ArrowRight, Activity, TrendingUp, TrendingDown, MapPin, Award, Loader2, Plane, ShieldCheck, FileText, Download, LogOut, UserX, Scan, Zap, Megaphone, CheckSquare, Receipt, UserCog, Stethoscope, X } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, AreaChart, Area, CartesianGrid, Cell } from "recharts";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, Suspense, lazy, useRef } from "react";
@@ -1181,17 +1181,28 @@ function Dashboard() {
       </Tabs>
 
       <Dialog open={isScannerOpen} onOpenChange={setIsScannerOpen}>
-        <DialogContent className="max-w-md rounded-3xl bg-[#020617] text-white border-slate-800 shadow-2xl p-6">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-black text-center mb-2">Scan to Check In/Out</DialogTitle>
+        <DialogContent
+          hideCloseButton
+          className="max-w-md rounded-3xl bg-[#020617] text-white border-slate-800 shadow-2xl p-5 sm:p-6"
+        >
+          <DialogHeader className="relative pr-10">
+            <DialogTitle className="text-xl sm:text-2xl font-black text-center">Scan to Check In/Out</DialogTitle>
+            <button
+              type="button"
+              onClick={() => setIsScannerOpen(false)}
+              aria-label="Close scanner"
+              className="absolute -top-1 right-0 size-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+            >
+              <X className="size-5" />
+            </button>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4">
             <p className="text-slate-400 text-center text-sm font-medium">Point your camera at the Office QR Code to record your attendance.</p>
-            <div className="w-full rounded-[32px] overflow-hidden border-4 border-slate-800 bg-slate-900 shadow-inner">
+            <div className="w-full rounded-[24px] overflow-hidden border-4 border-slate-800 bg-slate-900 shadow-inner">
               <div id="dashboard-qr-reader" className="w-full aspect-square" />
             </div>
-            <Button onClick={() => setIsScannerOpen(false)} variant="ghost" className="text-slate-400 hover:text-white mt-2">
-              Cancel
+            <Button onClick={() => setIsScannerOpen(false)} variant="outline" className="w-full border-slate-700 bg-slate-900 text-white hover:bg-slate-800 mt-1">
+              Close Scanner
             </Button>
           </div>
         </DialogContent>
