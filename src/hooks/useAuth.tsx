@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { findEmployeeByRegisteredEmail, linkRegisteredEmployeeUser } from "@/lib/employee-auth";
 
 type Role = "admin" | "manager" | "employee" | "hr";
 
@@ -57,20 +58,22 @@ async function fetchRole(userId: string, email: string): Promise<Role> {
       basicRoles.push("manager");
     }
 
-    // Also check the new Enterprise Access Control custom roles
-    const { data: empData } = await (supabase.from("employees") as any)
-      .select(`
+    // Also check Enterprise Access Control custom roles strictly for the registered email
+    const empData = await findEmployeeByRegisteredEmail(
+      cleanEmail,
+      `
         id,
         full_name,
         employee_code,
+        email,
+        user_id,
         employee_custom_roles (
           custom_roles (
             name
           )
         )
-      `)
-      .eq("user_id", userId)
-      .maybeSingle();
+      `
+    );
 
     if (empData?.employee_custom_roles) {
       for (const ecr of empData.employee_custom_roles) {
@@ -144,14 +147,11 @@ async function syncUserRecords(user: User): Promise<string | null> {
 
     let linkedEmpId = null;
 
-    // 2. First check if employee is already linked to this user_id (fast path)
-    const { data: alreadyLinked } = await (supabase.from("employees") as any)
-      .select("id, user_id, email, full_name, status, login_enabled")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    // 2. Strictly match employee ONLY by the registered email in employees.email
+    const matchedEmployee = await findEmployeeByRegisteredEmail(email);
 
-    if (alreadyLinked) {
-      const empStatus = (alreadyLinked.status || "").toLowerCase();
+    if (matchedEmployee) {
+      const empStatus = (matchedEmployee.status || "").toLowerCase();
       if (empStatus === "terminated") {
         await supabase.auth.signOut();
         throw new Error("Your account has been terminated. Please contact HR.");
@@ -160,49 +160,25 @@ async function syncUserRecords(user: User): Promise<string | null> {
         await supabase.auth.signOut();
         throw new Error("Your account is deactivated due to resignation.");
       }
-      if (alreadyLinked.login_enabled === false) {
+      if (matchedEmployee.login_enabled === false) {
         await supabase.auth.signOut();
         throw new Error("Your access has been disabled by HR.");
       }
-      console.log("[Auth] Employee already linked:", alreadyLinked.id);
-      linkedEmpId = alreadyLinked.id;
+
+      await linkRegisteredEmployeeUser({
+        employee: matchedEmployee,
+        userId: user.id,
+        fullName,
+      });
+      linkedEmpId = matchedEmployee.id;
     } else {
-      // 3. Try to find employee by email (case-insensitive) and link them
-      const { data: employee } = await (supabase.from("employees") as any)
-        .select("id, user_id, email, full_name, status, login_enabled")
-        .ilike("email", email)
-        .maybeSingle() as any;
-
-      if (employee) {
-        const empStatus = (employee.status || "").toLowerCase();
-        if (empStatus === "terminated") {
-          await supabase.auth.signOut();
-          throw new Error("Your account has been terminated. Please contact HR.");
-        }
-        if (empStatus === "resigned") {
-          await supabase.auth.signOut();
-          throw new Error("Your account is deactivated due to resignation.");
-        }
-        if (employee.login_enabled === false) {
-          await supabase.auth.signOut();
-          throw new Error("Your access has been disabled by HR.");
-        }
-        console.log("[Auth] Linking employee record for", email, "-> id:", employee.id);
-        const updates: any = { user_id: user.id };
-        // If the employee record has no name, use the one from Auth
-        if (!employee.full_name) updates.full_name = fullName;
-
-        await (supabase.from("employees") as any).update(updates).eq("id", employee.id);
-        linkedEmpId = employee.id;
+      if (isAdminEmail) {
+        console.log("[Auth] Admin email not found in employees table. Continuing as admin without employee record.");
       } else {
-        if (isAdminEmail) {
-          console.log("[Auth] Admin email not found in employees table. Continuing as admin without employee record.");
-        } else {
-          console.log("[Auth] Unauthorized email attempted login:", email);
-          await supabase.auth.signOut();
-          toast.error(`Access Denied: The email "${email}" is not registered in this system. Please use your official company account (e.g. @sngenelab.com).`);
-          throw new Error("Access Denied: Your email is not registered in the system. Please contact HR.");
-        }
+        console.log("[Auth] Unauthorized email attempted login:", email);
+        await supabase.auth.signOut();
+        toast.error(`Access Denied: Only the employee's registered email ID can sign in ("${email}" is not registered).`);
+        throw new Error("Access Denied: Only your registered email ID is allowed to sign in. Please contact HR.");
       }
     }
 
@@ -373,12 +349,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const verifyActiveAccess = async () => {
       try {
-        const { data: emp } = await (supabase.from("employees") as any)
-          .select("status, login_enabled")
-          .eq("user_id", user.id)
-          .maybeSingle();
+        const emp = await findEmployeeByRegisteredEmail(user.email, "id, email, status, login_enabled");
 
-        if (!emp) return;
+        if (!emp) {
+          toast.error("Your registered email was removed or changed by HR. Signing out...");
+          await supabase.auth.signOut();
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.removeItem("cached_role");
+              localStorage.removeItem("cached_employee_id");
+            } catch {}
+            window.location.href = "/login";
+          }
+          return;
+        }
         const empStatus = (emp.status || "").toLowerCase();
         if (empStatus === "terminated" || empStatus === "resigned" || emp.login_enabled === false) {
           toast.error("Your HRMS access has been deactivated by HR. Signing out...");
@@ -431,10 +415,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!isAdminEmail && authData?.user) {
       try {
-        const { data: emp } = await (supabase.from("employees") as any)
-          .select("id, status, login_enabled")
-          .or(`user_id.eq.${authData.user.id},email.ilike.${cleanEmail}`)
-          .maybeSingle();
+        const emp = await findEmployeeByRegisteredEmail(cleanEmail, "id, email, status, login_enabled");
 
         if (!emp) {
           await supabase.auth.signOut();
@@ -475,15 +456,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const isAdminEmail = ADMIN_EMAILS.includes(cleanEmail);
 
     try {
-      const { data: existingEmp } = await (supabase.from("employees") as any)
-        .select("id, user_id, status, login_enabled")
-        .ilike("email", cleanEmail)
-        .maybeSingle();
+      const existingEmp = await findEmployeeByRegisteredEmail(cleanEmail, "id, user_id, status, login_enabled");
 
       if (!existingEmp && !isAdminEmail) {
         setLoading(false);
         return { 
-          error: `Access Denied: The email "${email.trim()}" is not registered in this system. Only pre-registered employees can create an account. Please use your official company email (e.g. your @sngenelab.com account) or contact HR.` 
+          error: `Access Denied: The email "${email.trim()}" is not registered in this system. Only pre-registered employees can create an account. Please use your official registered email or contact HR.` 
         };
       }
 
@@ -491,9 +469,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
         return { error: "An account already exists for this email. Please sign in instead." };
       }
-      if (existingEmp && existingEmp.status === "Terminated") {
+      if (existingEmp && (existingEmp.status || "").toLowerCase() === "terminated") {
         setLoading(false);
         return { error: "This employee record is marked as Terminated." };
+      }
+      if (existingEmp && (existingEmp.status || "").toLowerCase() === "resigned") {
+        setLoading(false);
+        return { error: "This employee record is deactivated due to resignation." };
       }
       if (existingEmp && existingEmp.login_enabled === false) {
         setLoading(false);

@@ -142,7 +142,12 @@ function EmployeesPage() {
     setBusy(true);
     const fd = new FormData(e.currentTarget);
     const obj: any = {};
-    fd.forEach((v, k) => { obj[k] = v === "" ? null : v; });
+    fd.forEach((v, k) => { obj[k] = typeof v === "string" ? (v.trim() === "" ? null : v.trim()) : v; });
+    if (obj.email) obj.email = String(obj.email).toLowerCase();
+    // If HR changed the employee's email, unlink previous user_id so the old email can no longer log in
+    if (editingEmployee && obj.email && (editingEmployee.email || "").trim().toLowerCase() !== obj.email) {
+      obj.user_id = null;
+    }
     if (obj.department) {
       obj.department = normalizeDepartment(obj.department);
     }
@@ -1272,7 +1277,7 @@ function EmployeeForm({ onSubmit, busy, setOpen, editingEmployee, allEmployees =
   const grossSalary = Number(basic || 0) + Number(hra || 0) + Number(bonus || 0);
 
   const personalFields = [
-    ["full_name", "Full Name", true], ["email", "Work Email", true],
+    ["full_name", "Full Name", true], ["email", "Work Email", true, "email"],
     ["phone", "Phone Number"], ["department", "Department"],
     ["designation", "Designation"], ["joining_date", "Joining Date", false, "date"],
     ["date_of_birth", "Date of Birth", false, "date"],
