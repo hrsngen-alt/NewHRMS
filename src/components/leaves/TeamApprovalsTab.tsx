@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { format, isWithinInterval, parseISO } from "date-fns";
+import { PageSkeleton } from "@/components/ui/page-states";
 
 export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { role: string, myEmployeeId?: string, myUserId?: string, myName?: string }) {
   const qc = useQueryClient();
@@ -101,7 +102,7 @@ export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { rol
     qc.invalidateQueries({ queryKey: ["live-team-roll-call"] });
   };
 
-  if (isLoading) return <div className="p-8 text-center text-muted-foreground animate-pulse">Loading requests...</div>;
+  if (isLoading) return <PageSkeleton rows={4} />;
 
   return (
     <div className="space-y-6">

@@ -1,11 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { MapPin, Loader2, Navigation, CheckCircle, Clock, ArrowLeft } from 'lucide-react';
+import { MapPin, Loader2, Navigation, CheckCircle, Clock, ArrowLeft, Sparkles, Route as RouteIcon } from 'lucide-react';
 import { format, differenceInMinutes } from 'date-fns';
+import { PageSkeleton, EmptyState } from '@/components/ui/page-states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,6 +31,16 @@ function DoctorVisitsPage() {
   const [contactNumber, setContactNumber] = useState('');
   const [visitPurpose, setVisitPurpose] = useState('');
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('new') === '1') {
+        setIsDialogOpen(true);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  }, []);
 
   // Fetch Employee ID
   const { data: employee } = useQuery({
@@ -253,6 +264,39 @@ function DoctorVisitsPage() {
   const activeVisits = visits?.filter((v: any) => v.status === 'Checked In') || [];
   const completedVisits = visits?.filter((v: any) => v.status === 'Completed' || v.status === 'Cancelled') || [];
 
+  const todayYmd = new Date().toLocaleDateString('en-CA');
+  const todaysVisits = useMemo(() => {
+    return (visits || [])
+      .filter((v: any) => {
+        const d = String(v.visit_date || v.check_in_time || '').slice(0, 10);
+        return d === todayYmd;
+      })
+      .sort((a: any, b: any) =>
+        String(a.check_in_time || '').localeCompare(String(b.check_in_time || ''))
+      );
+  }, [visits, todayYmd]);
+
+  const recentDoctorPresets = useMemo(() => {
+    const seen = new Set<string>();
+    const list: { doctor_name: string; hospital_name: string; contact_number?: string; visit_purpose?: string }[] = [];
+    for (const v of visits || []) {
+      const doc = (v.doctor_name || '').trim();
+      const hosp = (v.hospital_name || '').trim();
+      if (!doc || !hosp) continue;
+      const key = `${doc.toLowerCase()}||${hosp.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        doctor_name: doc,
+        hospital_name: hosp,
+        contact_number: v.contact_number || '',
+        visit_purpose: v.visit_purpose || '',
+      });
+      if (list.length >= 5) break;
+    }
+    return list;
+  }, [visits]);
+
   return (
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
       <Button variant="ghost" className="gap-2 -ml-3 text-muted-foreground hover:text-foreground" onClick={() => window.history.back()}>
@@ -287,6 +331,31 @@ function DoctorVisitsPage() {
                   <span className="font-semibold">{employee?.department || 'N/A'}</span>
                 </div>
               </div>
+
+              {recentDoctorPresets.length > 0 && (
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1">
+                    <Sparkles className="size-3" /> Quick Repeat Recent Doctor
+                  </Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recentDoctorPresets.map((preset) => (
+                      <button
+                        key={`${preset.doctor_name}-${preset.hospital_name}`}
+                        type="button"
+                        onClick={() => {
+                          setDoctorName(preset.doctor_name);
+                          setHospitalName(preset.hospital_name);
+                          if (preset.contact_number) setContactNumber(preset.contact_number);
+                          if (preset.visit_purpose) setVisitPurpose(preset.visit_purpose);
+                        }}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:border-indigo-800 dark:text-indigo-300 transition-colors"
+                      >
+                        {preset.doctor_name} • {preset.hospital_name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="doctorName">Doctor Name <span className="text-red-500">*</span></Label>
@@ -339,6 +408,47 @@ function DoctorVisitsPage() {
         </Dialog>
       </div>
 
+      {todaysVisits.length > 0 && (
+        <div className="rounded-2xl border bg-white dark:bg-slate-900/90 p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <RouteIcon className="size-4 text-indigo-600" /> Today&apos;s Route Timeline
+            </h2>
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+              {todaysVisits.length} visit{todaysVisits.length !== 1 ? 's' : ''} today
+            </span>
+          </div>
+          <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-indigo-200 dark:before:bg-indigo-900">
+            {todaysVisits.map((v: any) => (
+              <div key={v.id} className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-950/60 p-3 rounded-xl border">
+                <span
+                  className={`absolute -left-[19px] top-4 size-3 rounded-full border-2 border-white dark:border-slate-900 ${
+                    v.status === 'Checked In' ? 'bg-emerald-500 animate-pulse' : 'bg-indigo-600'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                    {v.doctor_name} <span className="text-xs font-medium text-muted-foreground">• {v.hospital_name}</span>
+                  </p>
+                  {v.check_in_address && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-1">{v.check_in_address}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0 text-xs font-semibold">
+                  <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border">
+                    {v.check_in_time ? format(new Date(v.check_in_time), 'hh:mm a') : '--'}
+                    {v.check_out_time ? ` → ${format(new Date(v.check_out_time), 'hh:mm a')}` : ' → Active'}
+                  </span>
+                  {v.visit_duration != null && (
+                    <span className="text-indigo-600 dark:text-indigo-400 font-bold">{v.visit_duration}m</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {activeVisits.length > 0 && (
         <div className="space-y-4">
           <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">Active Visits</h2>
@@ -384,11 +494,18 @@ function DoctorVisitsPage() {
       <div className="space-y-4">
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">Visit History</h2>
         {isLoading ? (
-          <div className="flex justify-center p-8"><Loader2 className="size-8 animate-spin text-primary" /></div>
+          <PageSkeleton rows={4} />
         ) : completedVisits.length === 0 ? (
-          <div className="text-center p-8 border rounded-xl border-dashed bg-slate-50 dark:bg-slate-900 text-muted-foreground">
-            No past visits found.
-          </div>
+          <EmptyState
+            icon={MapPin}
+            title="No completed doctor visits yet"
+            description="Check in when visiting a clinic or hospital to track your route and field attendance."
+            action={
+              <Button size="sm" onClick={() => setIsDialogOpen(true)} className="gap-1.5">
+                <MapPin className="size-3.5" /> New Visit Check-In
+              </Button>
+            }
+          />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {completedVisits.map((visit: any) => (

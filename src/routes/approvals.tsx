@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { useMyEmployee } from '@/hooks/useMyEmployee';
+import { PageSkeleton } from '@/components/ui/page-states';
 
 export const Route = createFileRoute('/approvals')({
   component: () => (
@@ -117,7 +118,7 @@ function ApprovalsPage() {
   });
 
   if (loading && !role) {
-    return <div className="p-8 text-center text-muted-foreground font-bold">Verifying authorization...</div>;
+    return <PageSkeleton rows={5} />;
   }
 
   if (!isManagerOrAdmin) {

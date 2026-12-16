@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2, UserX } from "lucide-react";
+import { Plus, Search, Trash2, Upload, Download, Users, Pencil, FileIcon, Eye, Clock, Calendar, FileText, AlertTriangle, ChevronLeft, ChevronRight, UserCog, CheckCircle2, UserX, Mail } from "lucide-react";
 import { useState, useRef, useEffect, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "../lib/utils";
 import { STANDARD_DEPARTMENTS, normalizeDepartment } from "@/lib/departments";
 import { getEmployeeKycStatus } from "@/lib/kyc";
+import { PageSkeleton, EmptyState } from "@/components/ui/page-states";
 import { InitiateExitDialog } from "@/components/InitiateExitDialog";
 
 export const Route = createFileRoute("/employees")({ component: () => <AppShell><EmployeesPage /></AppShell> });
@@ -124,7 +125,7 @@ function EmployeesPage() {
   const isAdmin = role === "admin";
 
   if (permsLoading) {
-    return <div className="flex h-[50vh] items-center justify-center animate-pulse text-muted-foreground font-bold text-xl">Loading Employee Directory...</div>;
+    return <PageSkeleton rows={6} />;
   }
 
   if (!hasPermission("Employee Directory", "manage")) {
@@ -137,10 +138,71 @@ function EmployeesPage() {
     );
   }
 
+  const inviteEmployeeToPortal = async (emp: { email: string; full_name: string }) => {
+    const { error: rpcError } = await supabase.rpc("create_invited_user", {
+      p_email: emp.email,
+      p_full_name: emp.full_name,
+    });
+    if (rpcError) throw rpcError;
+
+    const { error } = await supabase.auth.resetPasswordForEmail(emp.email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
+  };
+
+  const renderPortalStatusBadge = (emp: any) => {
+    const st = (emp.status || "").toLowerCase();
+    if (st === "resigned" || st === "terminated") {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+          Exited
+        </span>
+      );
+    }
+    if (emp.login_enabled === false) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          Disabled
+        </span>
+      );
+    }
+    if (emp.user_id) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <CheckCircle2 className="size-3" /> Active
+        </span>
+      );
+    }
+    return (
+      <button
+        type="button"
+        disabled={busy}
+        title="Click to send portal invite email"
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await inviteEmployeeToPortal(emp);
+            toast.success(`Portal invite sent to ${emp.email}`);
+            qc.invalidateQueries({ queryKey: ["employees"] });
+          } catch (err: any) {
+            toast.error(err.message || "Failed to send invite");
+          }
+          setBusy(false);
+        }}
+        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-300 transition-colors"
+      >
+        <Mail className="size-3" /> Pending • Invite
+      </button>
+    );
+  };
+
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true);
     const fd = new FormData(e.currentTarget);
+    const shouldAutoInvite = !editingEmployee && fd.get("send_portal_invite") === "true";
+    fd.delete("send_portal_invite");
     const obj: any = {};
     fd.forEach((v, k) => { obj[k] = typeof v === "string" ? (v.trim() === "" ? null : v.trim()) : v; });
     if (obj.email) obj.email = String(obj.email).toLowerCase();
@@ -180,7 +242,16 @@ function EmployeesPage() {
         toast.error(error.message);
       }
     } else {
-      toast.success(`Employee ${editingEmployee ? "updated" : "added"}`);
+      if (shouldAutoInvite && obj.email && obj.full_name) {
+        try {
+          await inviteEmployeeToPortal({ email: obj.email, full_name: obj.full_name });
+          toast.success(`Employee added & portal invite sent to ${obj.email}!`);
+        } catch (invErr: any) {
+          toast.warning(`Employee added, but invite failed: ${invErr.message || "try Invite button later"}`);
+        }
+      } else {
+        toast.success(`Employee ${editingEmployee ? "updated" : "added"}`);
+      }
       setOpen(false);
       qc.invalidateQueries({ queryKey: ["employees"] });
     }
@@ -883,6 +954,7 @@ function EmployeesPage() {
                 <TableHead>Employee Name</TableHead>
                 <TableHead>Work Email</TableHead>
                 <TableHead>Department</TableHead>
+                <TableHead className="text-center">Portal</TableHead>
                 <TableHead className="text-center">KYC Status</TableHead>
                 <TableHead className="text-right">Monthly Basic</TableHead>
                 {isAdmin && <TableHead className="w-24"></TableHead>}
@@ -917,6 +989,7 @@ function EmployeesPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground">{e.email}</TableCell>
                   <TableCell>{e.department}</TableCell>
+                  <TableCell className="text-center">{renderPortalStatusBadge(e)}</TableCell>
                   <TableCell className="text-center">
                     <span
                       title={kyc.isComplete ? "All KYC & Bank fields complete" : `Missing: ${kyc.missingFields.join(", ")}`}
@@ -946,18 +1019,7 @@ function EmployeesPage() {
                             onClick={async () => {
                               setBusy(true);
                               try {
-                                // 1. Securely pre-create the user in auth.users
-                                const { data: userId, error: rpcError } = await supabase.rpc('create_invited_user', {
-                                  p_email: e.email,
-                                  p_full_name: e.full_name
-                                });
-                                if (rpcError) throw rpcError;
-
-                                // 2. Trigger the reset password / onboarding email
-                                const { error } = await supabase.auth.resetPasswordForEmail(e.email, {
-                                  redirectTo: `${window.location.origin}/reset-password`,
-                                });
-                                if (error) throw error;
+                                await inviteEmployeeToPortal(e);
                                 toast.success("Invite sent!");
                               } catch (err: any) {
                                 toast.error(err.message || "Failed to send invite");
@@ -1077,6 +1139,10 @@ function EmployeesPage() {
                   <span className="font-bold text-foreground">₹{Number(e.basic_salary).toLocaleString("en-IN")}</span>
                 </div>
                 <div className="col-span-2 flex items-center justify-between pt-1 border-t border-border/50">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/60">Portal Access</span>
+                  {renderPortalStatusBadge(e)}
+                </div>
+                <div className="col-span-2 flex items-center justify-between pt-1 border-t border-border/50">
                   <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/60">KYC Completion</span>
                   {(() => {
                     const kyc = getEmployeeKycStatus(e);
@@ -1098,8 +1164,12 @@ function EmployeesPage() {
             </div>
           ))}
           {filtered.length === 0 && (
-            <div className="p-8 text-center text-sm text-muted-foreground italic">
-              No employees found matching filter.
+            <div className="p-4">
+              <EmptyState
+                icon={Users}
+                title="No employees found"
+                description="Try clearing the search query or department filter."
+              />
             </div>
           )}
         </div>
@@ -1222,6 +1292,7 @@ function EmployeeForm({ onSubmit, busy, setOpen, editingEmployee, allEmployees =
   const [policyId, setPolicyId] = useState<string>(editingEmployee?.attendance_policy_id ?? "default");
   const [manager, setManager] = useState(editingEmployee?.reporting_manager ?? "None");
   const [requireSelfie, setRequireSelfie] = useState(editingEmployee?.require_selfie ?? false);
+  const [sendPortalInvite, setSendPortalInvite] = useState(true);
 
   const departmentOptions = useMemo(() => {
     const list = new Set([
@@ -1368,6 +1439,21 @@ function EmployeeForm({ onSubmit, busy, setOpen, editingEmployee, allEmployees =
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">Forces employee to take a live photo.</p>
           </div>
+          {!editingEmployee && (
+            <div className="sm:col-span-2">
+              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5 block">Auto-Send Portal Invite Email</Label>
+              <input type="hidden" name="send_portal_invite" value={sendPortalInvite ? "true" : "false"} />
+              <div className="flex items-center justify-between gap-3 h-10 px-3 bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900 rounded-lg">
+                <div className="flex items-center gap-3">
+                  <Switch checked={sendPortalInvite} onCheckedChange={setSendPortalInvite} id="send_portal_invite" />
+                  <span className="text-sm font-semibold">
+                    {sendPortalInvite ? "Send onboarding invite immediately on save" : "Save only (invite later)"}
+                  </span>
+                </div>
+                <Mail className="size-4 text-indigo-600 shrink-0" />
+              </div>
+            </div>
+          )}
         </div>
       </div>
       

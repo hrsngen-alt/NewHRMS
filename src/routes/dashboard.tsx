@@ -19,11 +19,18 @@ import 'leaflet/dist/leaflet.css';
 import { normalizeDepartment } from "@/lib/departments";
 import { TeamRollCallCard } from "@/components/TeamRollCallCard";
 import { DashboardCelebrations } from "@/components/DashboardCelebrations";
+import { QuickLeaveDrawer, QuickApprovalsDrawer } from "@/components/DashboardQuickDrawers";
 import { formatLocalYmd } from "@/lib/leave-utils";
 
 export const Route = createFileRoute("/dashboard")({ component: () => <AppShell><Dashboard /></AppShell> });
 
-function QuickActions({ isAdmin }: { isAdmin: boolean }) {
+function QuickActions({
+  isAdmin,
+  onOpenQuickLeave,
+}: {
+  isAdmin: boolean;
+  onOpenQuickLeave?: () => void;
+}) {
   const shortcuts = isAdmin
     ? [
         { to: "/payroll" as const, label: "Run Payroll", icon: Wallet, bg: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40", iconBg: "bg-white dark:bg-indigo-900" },
@@ -32,7 +39,7 @@ function QuickActions({ isAdmin }: { isAdmin: boolean }) {
         { to: "/employee-360" as const, label: "Employee 360", icon: UserCog, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
       ]
     : [
-        { to: "/leaves" as const, label: "Request Leave", icon: CalendarDays, bg: "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40", iconBg: "bg-white dark:bg-rose-900" },
+        { to: "/leaves" as const, label: "Request Leave", icon: CalendarDays, bg: "bg-rose-50 dark:bg-rose-900/20 text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40", iconBg: "bg-white dark:bg-rose-900", action: onOpenQuickLeave },
         { to: "/payslips" as const, label: "My Payslips", icon: FileText, bg: "bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40", iconBg: "bg-white dark:bg-indigo-900" },
         { to: "/expenses" as const, label: "Expense Claim", icon: Receipt, bg: "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/40", iconBg: "bg-white dark:bg-emerald-900" },
         { to: "/doctor-visits" as const, label: "Doctor Visit", icon: Stethoscope, bg: "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/40", iconBg: "bg-white dark:bg-amber-900" },
@@ -45,8 +52,23 @@ function QuickActions({ isAdmin }: { isAdmin: boolean }) {
         <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground">Quick Actions</h3>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 flex-1">
-        {shortcuts.map((s) => {
+        {shortcuts.map((s: any) => {
           const Icon = s.icon;
+          if (s.action) {
+            return (
+              <button
+                key={s.to}
+                type="button"
+                onClick={s.action}
+                className={cn("flex items-center gap-3 p-3 rounded-2xl transition-colors text-left", s.bg)}
+              >
+                <div className={cn("size-9 shadow-sm rounded-xl flex items-center justify-center shrink-0", s.iconBg)}>
+                  <Icon className="size-4" />
+                </div>
+                <span className="font-bold text-xs">{s.label}</span>
+              </button>
+            );
+          }
           return (
             <Link key={s.to} to={s.to} className={cn("flex items-center gap-3 p-3 rounded-2xl transition-colors", s.bg)}>
               <div className={cn("size-9 shadow-sm rounded-xl flex items-center justify-center shrink-0", s.iconBg)}>
@@ -243,8 +265,20 @@ function Dashboard() {
   const [selfieSrc, setSelfieSrc] = useState<string | null>(null);
   const [isPunchingWithSelfie, setIsPunchingWithSelfie] = useState(false);
   const [workspaceTab, setWorkspaceTab] = useState<"overview" | "rollcall" | "celebrations" | "analytics">("overview");
+  const [quickLeaveOpen, setQuickLeaveOpen] = useState(false);
+  const [approvalsDrawer, setApprovalsDrawer] = useState<{ open: boolean; tab: "leaves" | "attendance" | "expenses" }>({ open: false, tab: "leaves" });
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const webcamRef = useRef<Webcam>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("scan") === "1") {
+        setIsScannerOpen(true);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (isScannerOpen) {
@@ -860,7 +894,7 @@ function Dashboard() {
 
             {/* Second Column: Quick Actions + Pending Approvals (or Sessions) + Announcements & Holidays */}
             <div className="xl:col-span-6 order-2 space-y-6">
-              <QuickActions isAdmin={isAdmin} />
+              <QuickActions isAdmin={isAdmin} onOpenQuickLeave={() => setQuickLeaveOpen(true)} />
 
               {isAdmin || role === "manager" ? (
                 <div className="rounded-2xl border bg-white dark:bg-slate-900/90 p-5 shadow-sm space-y-3">
@@ -868,41 +902,48 @@ function Dashboard() {
                     <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
                       <CheckSquare className="size-4 text-indigo-600" /> Pending Approvals
                     </h3>
-                    <span className="text-[11px] font-bold text-muted-foreground">
-                      {pendingTotalCount} pending
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setApprovalsDrawer({ open: true, tab: "leaves" })}
+                      className="text-[11px] font-bold text-indigo-600 hover:underline"
+                    >
+                      Review ({pendingTotalCount})
+                    </button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <Link
-                      to="/leaves"
-                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between"
+                    <button
+                      type="button"
+                      onClick={() => setApprovalsDrawer({ open: true, tab: "leaves" })}
+                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between text-left"
                     >
                       <div>
                         <p className="text-[10px] font-bold uppercase text-muted-foreground">Leave Requests</p>
                         <p className="text-xl font-black">{stats?.pendingLeaves ?? 0}</p>
                       </div>
                       <CalendarDays className="size-5 text-rose-500" />
-                    </Link>
-                    <Link
-                      to="/approvals"
-                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setApprovalsDrawer({ open: true, tab: "attendance" })}
+                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between text-left"
                     >
                       <div>
                         <p className="text-[10px] font-bold uppercase text-muted-foreground">Manual Punches</p>
                         <p className="text-xl font-black">{stats?.pendingManualAtt ?? 0}</p>
                       </div>
                       <Clock className="size-5 text-amber-500" />
-                    </Link>
-                    <Link
-                      to="/expenses"
-                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between"
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setApprovalsDrawer({ open: true, tab: "expenses" })}
+                      className="p-3.5 rounded-xl border bg-slate-50/70 dark:bg-slate-950/60 hover:border-indigo-300 transition-colors flex items-center justify-between text-left"
                     >
                       <div>
                         <p className="text-[10px] font-bold uppercase text-muted-foreground">Expense Claims</p>
                         <p className="text-xl font-black">{stats?.pendingExpenses ?? 0}</p>
                       </div>
                       <Receipt className="size-5 text-emerald-500" />
-                    </Link>
+                    </button>
                   </div>
                 </div>
               ) : (
@@ -1222,6 +1263,17 @@ function Dashboard() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <QuickLeaveDrawer
+        open={quickLeaveOpen}
+        onOpenChange={setQuickLeaveOpen}
+        myEmployee={myEmployee}
+      />
+      <QuickApprovalsDrawer
+        open={approvalsDrawer.open}
+        onOpenChange={(open) => setApprovalsDrawer((prev) => ({ ...prev, open }))}
+        initialTab={approvalsDrawer.tab}
+      />
     </div>
   );
 }

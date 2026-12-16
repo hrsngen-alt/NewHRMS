@@ -6,7 +6,8 @@ import { useSessionExpiry } from "@/hooks/useSessionExpiry";
 import {
   LayoutDashboard, Users, Clock, CalendarDays, Wallet, FileText,
   LogOut, Settings, Sparkles, Sun, Moon, Bell, BarChart3, Info, CheckCircle2, AlertTriangle, AlertCircle, Award, User, QrCode,
-  Megaphone, FolderOpen, Receipt, Calendar as CalendarIcon, Search, Menu, X, IndianRupee, Fingerprint, Bug, FileCheck, MapPin, ShieldCheck, ShieldAlert
+  Megaphone, FolderOpen, Receipt, Calendar as CalendarIcon, Search, Menu, X, IndianRupee, Fingerprint, Bug, FileCheck, MapPin, ShieldCheck, ShieldAlert,
+  ChevronDown, ChevronRight, Check
 } from "lucide-react";
 import { BugReportWidget } from "./BugReportWidget";
 import { GlobalSearch } from "./GlobalSearch";
@@ -33,36 +34,65 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-type NavItem = { to: string; label: string; icon: any; allowedRoles?: ("admin" | "manager" | "employee")[]; external?: boolean };
-const nav: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/employees", label: "Employees", icon: Users, allowedRoles: ["admin"] },
-  { to: "/employee-360", label: "Employee 360", icon: Sparkles, allowedRoles: ["admin", "manager"] },
-  { to: "/attendance", label: "Attendance", icon: Clock },
-  { to: "/monthly-attendance", label: "Monthly Attendance", icon: CalendarIcon, allowedRoles: ["admin", "manager"] },
-  { to: "/offer-letters", label: "Offer Letters", icon: FileCheck, allowedRoles: ["admin"] },
-  { to: "/leaves", label: "Leaves", icon: CalendarDays },
-  { to: "/performance", label: "Performance", icon: Award },
-  { to: "/payroll", label: "Payroll", icon: Wallet, allowedRoles: ["admin"] },
-  { to: "/salary-structure", label: "Salary Structure", icon: IndianRupee, allowedRoles: ["admin"] },
-  { to: "/reports", label: "Reports", icon: BarChart3, allowedRoles: ["admin", "manager"] },
-  { to: "/payslips", label: "Salary Slips", icon: FileText },
-  { to: "/resignation", label: "Resignation", icon: LogOut },
-  { to: "/profile", label: "My Profile", icon: User },
-  { to: "/settings", label: "Settings", icon: Settings, allowedRoles: ["admin"] },
-  { to: "/kiosk", label: "Kiosk Terminal", icon: QrCode, allowedRoles: ["admin"], external: true },
-  { to: "/bugs", label: "Bug Management", icon: Bug, allowedRoles: ["admin"] },
-  { to: "/approvals", label: "Approvals", icon: ShieldCheck, allowedRoles: ["admin", "manager"] },
-];
+type NavItem = { to: string; label: string; icon: any; allowedRoles?: ("admin" | "manager" | "employee")[]; external?: boolean; badgeKey?: "leaves" | "approvals" | "expenses" };
+type NavGroup = { id: string; title: string; items: NavItem[] };
 
-const essNav: NavItem[] = [
-  { to: "/announcements", label: "SN Gene Bulletin", icon: Megaphone },
-  { to: "/holidays", label: "Holidays", icon: CalendarIcon },
-  { to: "/directory", label: "Team Directory", icon: Search },
-  { to: "/documents", label: "Policy Hub", icon: FolderOpen },
-  { to: "/expenses", label: "Expense Claims", icon: Receipt },
-  { to: "/doctor-visits", label: "Doctor Visits", icon: MapPin },
-  { to: "/feedback", label: "Safety & Feedback", icon: ShieldAlert },
+const navGroups: NavGroup[] = [
+  {
+    id: "workspace",
+    title: "My Workspace",
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { to: "/profile", label: "My Profile", icon: User },
+      { to: "/announcements", label: "SN Gene Bulletin", icon: Megaphone },
+      { to: "/holidays", label: "Holidays", icon: CalendarIcon },
+      { to: "/documents", label: "Policy Hub", icon: FolderOpen },
+      { to: "/feedback", label: "Safety & Feedback", icon: ShieldAlert },
+    ],
+  },
+  {
+    id: "time",
+    title: "Time & Field",
+    items: [
+      { to: "/attendance", label: "Attendance", icon: Clock },
+      { to: "/doctor-visits", label: "Doctor Visits", icon: MapPin },
+      { to: "/monthly-attendance", label: "Monthly Attendance", icon: CalendarIcon, allowedRoles: ["admin", "manager"] },
+      { to: "/approvals", label: "Approvals", icon: ShieldCheck, allowedRoles: ["admin", "manager"], badgeKey: "approvals" },
+    ],
+  },
+  {
+    id: "leave_expense",
+    title: "Leave & Expenses",
+    items: [
+      { to: "/leaves", label: "Leaves", icon: CalendarDays, badgeKey: "leaves" },
+      { to: "/expenses", label: "Expense Claims", icon: Receipt, badgeKey: "expenses" },
+    ],
+  },
+  {
+    id: "people",
+    title: "People & Growth",
+    items: [
+      { to: "/employees", label: "Employees", icon: Users, allowedRoles: ["admin"] },
+      { to: "/employee-360", label: "Employee 360", icon: Sparkles, allowedRoles: ["admin", "manager"] },
+      { to: "/directory", label: "Team Directory", icon: Search },
+      { to: "/offer-letters", label: "Offer Letters", icon: FileCheck, allowedRoles: ["admin"] },
+      { to: "/performance", label: "Performance", icon: Award },
+      { to: "/resignation", label: "Resignation", icon: LogOut },
+    ],
+  },
+  {
+    id: "payroll_system",
+    title: "Payroll & System",
+    items: [
+      { to: "/payroll", label: "Payroll", icon: Wallet, allowedRoles: ["admin"] },
+      { to: "/salary-structure", label: "Salary Structure", icon: IndianRupee, allowedRoles: ["admin"] },
+      { to: "/payslips", label: "Salary Slips", icon: FileText },
+      { to: "/reports", label: "Reports", icon: BarChart3, allowedRoles: ["admin", "manager"] },
+      { to: "/settings", label: "Settings", icon: Settings, allowedRoles: ["admin"] },
+      { to: "/kiosk", label: "Kiosk Terminal", icon: QrCode, allowedRoles: ["admin"], external: true },
+      { to: "/bugs", label: "Bug Management", icon: Bug, allowedRoles: ["admin"] },
+    ],
+  },
 ];
 
 const ROUTE_PERMISSIONS: Record<string, { module: string; action: string; requireWiderScope?: boolean }> = {
@@ -85,8 +115,25 @@ const ROUTE_PERMISSIONS: Record<string, { module: string; action: string; requir
   "/approvals": { module: "Attendance", action: "manage" },
 };
 
-function NavContent({ role, location, onNavClick, sidebarCollapsed }: { role: string | null, location: any, onNavClick?: () => void, sidebarCollapsed?: boolean }) {
+function NavContent({
+  role,
+  location,
+  onNavClick,
+  sidebarCollapsed,
+  pendingBadges = { leaves: 0, approvals: 0, expenses: 0 },
+}: {
+  role: string | null;
+  location: any;
+  onNavClick?: () => void;
+  sidebarCollapsed?: boolean;
+  pendingBadges?: { leaves: number; approvals: number; expenses: number };
+}) {
   const { hasPermission, getScope, isLoading } = usePermissions();
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const toggleGroup = (id: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const isRouteAllowed = (navItem: NavItem) => {
     const requirement = ROUTE_PERMISSIONS[navItem.to];
@@ -125,64 +172,108 @@ function NavContent({ role, location, onNavClick, sidebarCollapsed }: { role: st
   }
 
   return (
-    <div className="flex-1 overflow-y-auto space-y-6 pr-2 -mr-2 custom-scrollbar py-4">
-      <nav className="space-y-1">
-        {!sidebarCollapsed && <p className="px-3 mb-2 text-[10px] font-black text-sidebar-foreground/40 md:text-sidebar-foreground/40 text-muted-foreground/60 uppercase tracking-widest">Main Menu</p>}
-        {nav.filter((n) => isRouteAllowed(n)).map((n) => {
-          const active = location.pathname.startsWith(n.to);
-          const content = (
-            <>
-              <n.icon className={cn("size-5 transition-transform duration-300 group-hover:scale-110 shrink-0", active ? "text-white" : "text-muted-foreground/40 md:group-hover:text-sidebar-accent-foreground")} />
-              {!sidebarCollapsed && n.label}
-            </>
-          );
+    <div className="flex-1 overflow-y-auto space-y-4 pr-2 -mr-2 custom-scrollbar py-3">
+      {navGroups.map((group) => {
+        const visibleItems = group.items.filter((n) => isRouteAllowed(n));
+        if (visibleItems.length === 0) return null;
 
-          if (n.external) {
-            return (
-              <a key={n.to} href={n.to} target="_blank" rel="noreferrer"
-                className={cn(
-                  "flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-300 group text-foreground hover:bg-primary/10 hover:text-primary md:text-sidebar-foreground md:hover:bg-sidebar-accent md:hover:text-sidebar-accent-foreground",
-                  sidebarCollapsed ? "justify-center px-2" : ""
-                )}>
-                {content}
-              </a>
-            );
-          }
+        const hasActiveItem = visibleItems.some((n) => location.pathname.startsWith(n.to));
+        const isGroupCollapsed = !sidebarCollapsed && !hasActiveItem && !!collapsedGroups[group.id];
 
-          return (
-            <Link key={n.to} to={n.to} onClick={onNavClick}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-300 group",
-                sidebarCollapsed ? "justify-center px-2" : "",
-                active
-                  ? "bg-primary text-white shadow-lg shadow-primary/30"
-                  : "text-foreground hover:bg-primary/10 hover:text-primary md:text-sidebar-foreground md:hover:bg-sidebar-accent md:hover:text-sidebar-accent-foreground"
-              )}>
-              {content}
-            </Link>
-          );
-        })}
-      </nav>
+        return (
+          <nav key={group.id} className="space-y-1">
+            {!sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                className="w-full flex items-center justify-between px-3 py-1 text-[10px] font-black text-sidebar-foreground/45 md:text-sidebar-foreground/45 text-muted-foreground/60 hover:text-foreground uppercase tracking-widest transition-colors"
+              >
+                <span>{group.title}</span>
+                {isGroupCollapsed ? (
+                  <ChevronRight className="size-3 opacity-60" />
+                ) : (
+                  <ChevronDown className="size-3 opacity-60" />
+                )}
+              </button>
+            )}
 
-      <nav className="space-y-1">
-        {!sidebarCollapsed && <p className="px-3 mb-2 text-[10px] font-black text-sidebar-foreground/40 md:text-sidebar-foreground/40 text-muted-foreground/60 uppercase tracking-widest">Employee Services</p>}
-        {essNav.filter((n) => isRouteAllowed(n)).map((n) => {
-          const active = location.pathname.startsWith(n.to);
-          return (
-            <Link key={n.to} to={n.to} onClick={onNavClick}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-bold transition-all duration-300 group",
-                sidebarCollapsed ? "justify-center px-2" : "",
-                active
-                  ? "bg-primary text-white shadow-lg shadow-primary/30"
-                  : "text-foreground hover:bg-primary/10 hover:text-primary md:text-sidebar-foreground md:hover:bg-sidebar-accent md:hover:text-sidebar-accent-foreground"
-              )}>
-              <n.icon className={cn("size-5 transition-transform duration-300 group-hover:scale-110 shrink-0", active ? "text-white" : "text-muted-foreground/40 md:group-hover:text-sidebar-accent-foreground")} />
-              {!sidebarCollapsed && n.label}
-            </Link>
-          );
-        })}
-      </nav>
+            {!isGroupCollapsed &&
+              visibleItems.map((n) => {
+                const active = location.pathname.startsWith(n.to);
+                const badgeCount = n.badgeKey ? pendingBadges[n.badgeKey] : 0;
+
+                const content = (
+                  <>
+                    <div className="relative shrink-0">
+                      <n.icon
+                        className={cn(
+                          "size-5 transition-transform duration-300 group-hover:scale-110 shrink-0",
+                          active ? "text-white" : "text-muted-foreground/50 md:group-hover:text-sidebar-accent-foreground"
+                        )}
+                      />
+                      {sidebarCollapsed && badgeCount > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                          {badgeCount > 9 ? "9+" : badgeCount}
+                        </span>
+                      )}
+                    </div>
+                    {!sidebarCollapsed && (
+                      <span className="flex-1 truncate text-left">{n.label}</span>
+                    )}
+                    {!sidebarCollapsed && badgeCount > 0 && (
+                      <span
+                        className={cn(
+                          "ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none",
+                          active
+                            ? "bg-white/20 text-white"
+                            : "bg-rose-500/15 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300"
+                        )}
+                      >
+                        {badgeCount}
+                      </span>
+                    )}
+                  </>
+                );
+
+                if (n.external) {
+                  return (
+                    <a
+                      key={n.to}
+                      href={n.to}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={cn(
+                        "flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-bold transition-all duration-200 group text-foreground hover:bg-primary/10 hover:text-primary md:text-sidebar-foreground md:hover:bg-sidebar-accent md:hover:text-sidebar-accent-foreground",
+                        sidebarCollapsed ? "justify-center px-2" : ""
+                      )}
+                      title={sidebarCollapsed ? n.label : undefined}
+                    >
+                      {content}
+                    </a>
+                  );
+                }
+
+                return (
+                  <Link
+                    key={n.to}
+                    to={n.to}
+                    onClick={onNavClick}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-bold transition-all duration-200 group",
+                      sidebarCollapsed ? "justify-center px-2" : "",
+                      active
+                        ? "bg-primary text-white shadow-lg shadow-primary/30"
+                        : "text-foreground hover:bg-primary/10 hover:text-primary md:text-sidebar-foreground md:hover:bg-sidebar-accent md:hover:text-sidebar-accent-foreground"
+                    )}
+                    title={sidebarCollapsed ? n.label : undefined}
+                  >
+                    {content}
+                  </Link>
+                );
+              })}
+          </nav>
+        );
+      })}
     </div>
   );
 }
@@ -477,6 +568,114 @@ export function AppShell({ children }: { children?: ReactNode }) {
       return data;
     },
   });
+
+  const isReviewer = role === "admin" || role === "manager" || role === "hr";
+  const [actingRequestId, setActingRequestId] = useState<string | null>(null);
+
+  const { data: navPendingData } = useQuery({
+    queryKey: ["nav-pending-counts", user?.id, role],
+    enabled: !!user && isReviewer,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const [leavesRes, manAttRes, expRes] = await Promise.all([
+        (supabase.from("leaves") as any)
+          .select("id, leave_type, start_date, end_date, days, employees(full_name, department)")
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(50),
+        (supabase.from("manual_attendance_requests" as any) as any)
+          .select("id, request_date, check_in_time, check_out_time, employees(full_name, department)")
+          .ilike("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(50),
+        (supabase.from("expense_claims" as any) as any)
+          .select("id")
+          .ilike("status", "pending"),
+      ]);
+
+      const pendingLeaves = (leavesRes.data as any[]) || [];
+      const pendingAtt = (manAttRes.data as any[]) || [];
+      const pendingExp = (expRes.data as any[]) || [];
+
+      return {
+        badges: {
+          leaves: pendingLeaves.length,
+          approvals: pendingAtt.length,
+          expenses: pendingExp.length,
+        },
+        quickItems: [
+          ...pendingLeaves.slice(0, 3).map((l: any) => ({
+            kind: "leave" as const,
+            id: l.id,
+            title: `${l.employees?.full_name || "Employee"} • ${l.leave_type || "Leave"}`,
+            subtitle: `${l.start_date} to ${l.end_date} (${l.days || 1}d)`,
+          })),
+          ...pendingAtt.slice(0, 2).map((a: any) => ({
+            kind: "manual_att" as const,
+            id: a.id,
+            title: `${a.employees?.full_name || "Employee"} • Punch Fix`,
+            subtitle: `${a.request_date}`,
+          })),
+        ],
+      };
+    },
+  });
+
+  const pendingBadges = navPendingData?.badges || { leaves: 0, approvals: 0, expenses: 0 };
+  const quickPendingItems = navPendingData?.quickItems || [];
+
+  const handleBellQuickAction = async (
+    item: { kind: "leave" | "manual_att"; id: string; title: string },
+    action: "approve" | "reject"
+  ) => {
+    setActingRequestId(item.id);
+    try {
+      if (item.kind === "leave") {
+        const updatePayload: any =
+          role === "admin"
+            ? {
+                hr_status: action === "approve" ? "approved" : "rejected",
+                status: action === "approve" ? "approved" : "rejected",
+                approved_by: user?.id || null,
+              }
+            : {
+                manager_status: action === "approve" ? "approved" : "rejected",
+                status: action === "approve" ? "approved" : "rejected",
+                approved_by: user?.id || null,
+              };
+        const { error } = await (supabase.from("leaves") as any)
+          .update(updatePayload)
+          .eq("id", item.id);
+        if (error) throw error;
+      } else {
+        if (action === "approve") {
+          const { error } = await (supabase as any).rpc("approve_manual_attendance", {
+            request_id: item.id,
+            approver_id: user?.id,
+          });
+          if (error) throw error;
+        } else {
+          const { error } = await (supabase.from("manual_attendance_requests" as any) as any)
+            .update({ status: "Rejected", updated_at: new Date().toISOString(), approved_by: user?.id })
+            .eq("id", item.id);
+          if (error) throw error;
+        }
+      }
+
+      toast.success(`${item.kind === "leave" ? "Leave" : "Attendance request"} ${action}d`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["nav-pending-counts"] }),
+        qc.invalidateQueries({ queryKey: ["team-leaves"] }),
+        qc.invalidateQueries({ queryKey: ["my-leaves"] }),
+        qc.invalidateQueries({ queryKey: ["manual-attendance-approvals"] }),
+        qc.invalidateQueries({ queryKey: ["dashboard-stats"] }),
+      ]);
+    } catch (err: any) {
+      toast.error(err.message || `Failed to ${action} request`);
+    } finally {
+      setActingRequestId(null);
+    }
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -872,7 +1071,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           <SNLogo className="h-16 w-auto" />
         </Link>
 
-        <NavContent role={role} location={location} sidebarCollapsed={false} />
+        <NavContent role={role} location={location} sidebarCollapsed={false} pendingBadges={pendingBadges} />
 
         <div className="space-y-4 border-t border-sidebar-border/50 pt-8 mt-6">
           <Link to="/profile" className="flex items-center gap-3 px-2 group hover:opacity-80 transition-opacity">
@@ -905,7 +1104,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
                     <SNLogo className="h-10 w-auto" />
                   </SheetTitle>
                 </SheetHeader>
-                <NavContent role={role} location={location} onNavClick={() => setMobileOpen(false)} />
+                <NavContent role={role} location={location} onNavClick={() => setMobileOpen(false)} pendingBadges={pendingBadges} />
                 <div className="mt-auto pt-6 border-t">
                   <button onClick={() => { handleSignOut(); setMobileOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-rose-500 hover:bg-rose-50 transition-all">
                     <LogOut className="size-5" /> Sign out
@@ -979,6 +1178,58 @@ export function AppShell({ children }: { children?: ReactNode }) {
                   )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {isReviewer && quickPendingItems.length > 0 && (
+                  <>
+                    <div className="px-2 py-1.5 space-y-1.5">
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                          1-Click Pending Approvals
+                        </span>
+                        <Link to="/leaves" className="text-[10px] font-bold text-muted-foreground hover:text-primary">
+                          All
+                        </Link>
+                      </div>
+                      {quickPendingItems.map((item) => (
+                        <div
+                          key={`${item.kind}-${item.id}`}
+                          className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-2 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">{item.title}</p>
+                            <p className="text-[10px] text-muted-foreground truncate">{item.subtitle}</p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={actingRequestId === item.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleBellQuickAction(item, "approve");
+                              }}
+                              className="size-6 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center transition-colors disabled:opacity-50"
+                              title="Approve"
+                            >
+                              <Check className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actingRequestId === item.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleBellQuickAction(item, "reject");
+                              }}
+                              className="size-6 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300 flex items-center justify-center transition-colors disabled:opacity-50"
+                              title="Reject"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <div className="max-h-96 overflow-y-auto space-y-1 p-1">
                   {notifications.length === 0 ? (
                     <div className="py-8 text-center text-xs text-muted-foreground font-medium">No recent notifications.</div>
@@ -1044,7 +1295,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
           </div>
         </header>
 
-        <div className="p-8 max-w-[1600px] mx-auto w-full flex-1">
+        <div className="p-4 md:p-8 pb-24 md:pb-8 max-w-[1600px] mx-auto w-full flex-1">
           {children ?? <Outlet />}
         </div>
       </main>
