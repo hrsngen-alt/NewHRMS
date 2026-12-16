@@ -360,7 +360,7 @@ function Dashboard() {
   const isMarketing = myEmployee?.department?.toLowerCase() === "marketing";
 
   const { data: stats } = useQuery({
-    queryKey: ["dashboard-stats", user?.id, today],
+    queryKey: ["dashboard-stats", user?.id, today, myEmployee?.id],
     staleTime: 1000 * 30,
     queryFn: async () => {
       const weekDates: { ymd: string; day: string }[] = [];
@@ -422,8 +422,42 @@ function Dashboard() {
         };
       });
 
-      const { data: myHoursData } = !isAdmin ? await supabase.from("attendance").select("hours_worked").eq("employee_id", myEmployee?.id) : { data: [] };
-      const personalHours = (myHoursData ?? []).reduce((s, r) => s + Number(r.hours_worked || 0), 0).toFixed(1);
+      const monthStartStr = `${today.slice(0, 7)}-01`;
+      const [myMonthAttRes, myBalRes, myPendingLvRes] =
+        !isAdmin && myEmployee?.id
+          ? await Promise.all([
+              supabase
+                .from("attendance")
+                .select("date, status, hours_worked")
+                .eq("employee_id", myEmployee.id)
+                .gte("date", monthStartStr)
+                .lte("date", today),
+              (supabase.from("leave_balances" as any) as any)
+                .select("balance")
+                .eq("employee_id", myEmployee.id)
+                .eq("year", new Date().getFullYear()),
+              supabase
+                .from("leaves")
+                .select("id")
+                .eq("employee_id", myEmployee.id)
+                .eq("status", "pending"),
+            ])
+          : [{ data: [] }, { data: [] }, { data: [] }];
+
+      const myMonthRows = (myMonthAttRes.data ?? []) as any[];
+      const myMonthPresentDays = new Set(
+        myMonthRows
+          .filter((r) => (r.status || "").toLowerCase() === "present")
+          .map((r) => r.date)
+      ).size;
+      const myMonthHours = myMonthRows
+        .reduce((s, r) => s + Number(r.hours_worked || 0), 0)
+        .toFixed(1);
+      const myLeaveBalance = ((myBalRes.data ?? []) as any[]).reduce(
+        (s, b) => s + Number(b.balance || 0),
+        0
+      );
+      const myPendingLeaves = (myPendingLvRes.data ?? []).length;
 
       const pendingLeaves = lv.data?.length ?? 0;
       const pendingManualAtt = (manAttRes.data as any[])?.length ?? 0;
@@ -444,7 +478,10 @@ function Dashboard() {
         upcomingHolidays: (holRes.data as any[]) || [],
         announcements: (annRes.data as any[]) || [],
         totalPayroll: totalNet,
-        personalHours,
+        myMonthPresentDays,
+        myMonthHours,
+        myLeaveBalance,
+        myPendingLeaves,
         deptData,
         attTrend,
         locations: (loc as any).data || [],
@@ -805,36 +842,36 @@ function Dashboard() {
             ) : (
               <>
                 <Link
-                  to="/directory"
+                  to="/leaves"
                   className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
                 >
-                  <p className="text-[11px] font-semibold text-indigo-200">Team Size</p>
-                  <p className="text-2xl font-black text-white mt-2">{stats?.totalEmployees ?? 0}</p>
-                  <p className="text-[11px] text-indigo-200/75 mt-1">Directory</p>
+                  <p className="text-[11px] font-semibold text-indigo-200">Leave Balance</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.myLeaveBalance ?? 0}</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Days available</p>
                 </Link>
                 <Link
                   to="/attendance"
                   className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
                 >
-                  <p className="text-[11px] font-semibold text-indigo-200">Attendance</p>
-                  <p className="text-2xl font-black text-white mt-2">{stats?.attTrend?.[6]?.value ?? 0}%</p>
-                  <p className="text-[11px] text-indigo-200/75 mt-1">Today presence</p>
+                  <p className="text-[11px] font-semibold text-indigo-200">This Month</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.myMonthPresentDays ?? 0}d</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">Days present</p>
                 </Link>
                 <Link
                   to="/leaves"
                   className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
                 >
                   <p className="text-[11px] font-semibold text-indigo-200">Pending Leaves</p>
-                  <p className="text-2xl font-black text-white mt-2">{stats?.pendingLeaves ?? 0}</p>
-                  <p className="text-[11px] text-indigo-200/75 mt-1">Leave portal</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.myPendingLeaves ?? 0}</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">My requests</p>
                 </Link>
                 <Link
                   to="/attendance"
                   className="rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all flex flex-col justify-between"
                 >
                   <p className="text-[11px] font-semibold text-indigo-200">Worked Hours</p>
-                  <p className="text-2xl font-black text-white mt-2">{stats?.personalHours ?? 0}h</p>
-                  <p className="text-[11px] text-indigo-200/75 mt-1">Total logged</p>
+                  <p className="text-2xl font-black text-white mt-2">{stats?.myMonthHours ?? 0}h</p>
+                  <p className="text-[11px] text-indigo-200/75 mt-1">This month</p>
                 </Link>
               </>
             )}

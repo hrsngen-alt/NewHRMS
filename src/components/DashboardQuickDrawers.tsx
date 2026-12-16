@@ -67,7 +67,8 @@ export function QuickLeaveDrawer({
     queryFn: async () => {
       const { data, error } = await (supabase.from("leave_balances" as any) as any)
         .select("*")
-        .eq("employee_id", myEmployee.id);
+        .eq("employee_id", myEmployee.id)
+        .eq("year", new Date().getFullYear());
       if (error) return [];
       return (data as any[]) || [];
     },
@@ -177,10 +178,10 @@ export function QuickLeaveDrawer({
               {balances.slice(0, 3).map((b: any) => (
                 <div key={b.id} className="rounded-xl border bg-slate-50/80 dark:bg-slate-900 p-2.5 text-center">
                   <p className="text-[10px] font-bold uppercase text-muted-foreground truncate">
-                    {b.leave_type || "Leave"}
+                    {b.leave_type_code || "Leave"}
                   </p>
                   <p className="text-base font-black text-indigo-600 dark:text-indigo-400">
-                    {Math.max(0, Number(b.total_days || 0) - Number(b.used_days || 0))}d
+                    {Number(b.balance ?? 0)}d
                   </p>
                 </div>
               ))}
