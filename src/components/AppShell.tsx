@@ -56,7 +56,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/attendance", label: "Attendance", icon: Clock },
       { to: "/doctor-visits", label: "Doctor Visits", icon: MapPin },
-      { to: "/monthly-attendance", label: "Monthly Attendance", icon: CalendarIcon, allowedRoles: ["admin", "manager"] },
+      { to: "/monthly-attendance", label: "Team Attendance", icon: CalendarIcon, allowedRoles: ["admin", "manager"] },
       { to: "/approvals", label: "Approvals", icon: ShieldCheck, allowedRoles: ["admin", "manager"], badgeKey: "approvals" },
     ],
   },

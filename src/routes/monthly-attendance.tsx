@@ -869,7 +869,7 @@ function AttendancePage() {
 
             <div>
               <h1 className="font-display text-3xl md:text-4xl font-black tracking-tight text-white">
-                {isAuthorized ? "Team Monthly Attendance" : "My Monthly Attendance"}
+                {isAuthorized ? "Team Attendance" : "My Attendance Summary"}
               </h1>
               <p className="mt-1 text-sm text-indigo-200/80 font-medium">
                 {targetEmployee
@@ -989,7 +989,7 @@ function AttendancePage() {
       <Tabs defaultValue="attendance" className="w-full space-y-6">
         {isAuthorized && (
           <TabsList className="bg-slate-100 dark:bg-slate-800 rounded-2xl p-1 h-auto inline-flex flex-wrap">
-            <TabsTrigger value="attendance" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm">Monthly Attendance</TabsTrigger>
+            <TabsTrigger value="attendance" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm">Team Attendance</TabsTrigger>
             <TabsTrigger value="late-arrivals" className="rounded-xl px-6 py-2.5 font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm text-rose-500 data-[state=active]:text-rose-600">Time-Wise Late Arrivals</TabsTrigger>
           </TabsList>
         )}

@@ -159,12 +159,12 @@ export function GlobalSearch({ open: controlledOpen, onOpenChange }: GlobalSearc
     },
     {
       id: "monthly-attendance",
-      title: "Monthly Attendance Register",
+      title: "Team Attendance Register",
       description: "Complete monthly attendance muster sheet, absent/present counts",
       category: "Time & Attendance",
       path: "/monthly-attendance",
       icon: CalendarIcon,
-      keywords: ["muster", "monthly sheet", "attendance register", "month report", "present days"],
+      keywords: ["team attendance", "monthly attendance", "muster", "monthly sheet", "attendance register", "month report", "present days"],
     },
     {
       id: "leaves",
