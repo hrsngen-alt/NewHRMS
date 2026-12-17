@@ -35,7 +35,6 @@ import { getEmployeeKycStatus } from "@/lib/kyc";
 import { findEmployeeByRegisteredEmail } from "@/lib/employee-auth";
 import { EmployeeDocumentsVault } from "@/components/EmployeeDocumentsVault";
 import { PageSkeleton, EmptyState } from "@/components/ui/page-states";
-import { QRCodeSVG } from "qrcode.react";
 import { useRef, useState, useEffect } from "react";
 import { jsPDF } from "jspdf";
 import { toast } from "sonner";
@@ -260,47 +259,68 @@ function ProfilePage() {
         ctx.closePath();
       };
 
-      // Front card
+      // Preload original company logo (/logo.png)
+      let logoImg: HTMLImageElement | null = null;
+      try {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        await new Promise<void>((res, rej) => {
+          img.onload = () => res();
+          img.onerror = () => rej(new Error("Logo load failed"));
+          img.src = "/logo.png";
+        });
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          logoImg = img;
+        }
+      } catch {
+        logoImg = null;
+      }
+
+      // Front card (Option 1: White Brand Header + Deep Indigo Lower Card)
       const fx = PAD;
       const fy = PAD;
-      const grad = ctx.createLinearGradient(fx, fy, fx + CARD_W, fy + CARD_H);
-      grad.addColorStop(0, "#6366f1");
-      grad.addColorStop(0.5, "#4f46e5");
-      grad.addColorStop(1, "#7c3aed");
+      const frontGrad = ctx.createLinearGradient(fx, fy, fx + CARD_W, fy + CARD_H);
+      frontGrad.addColorStop(0, "#1E1B4B");
+      frontGrad.addColorStop(0.55, "#312E81");
+      frontGrad.addColorStop(1, "#4338CA");
       roundRect(fx, fy, CARD_W, CARD_H, RADIUS);
-      ctx.fillStyle = grad;
+      ctx.fillStyle = frontGrad;
       ctx.fill();
 
       ctx.save();
       roundRect(fx, fy, CARD_W, CARD_H, RADIUS);
       ctx.clip();
 
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
-      ctx.fillRect(fx, fy, CARD_W, 200);
-
+      // White curved upper brand header (asymmetric gentle swoop matching mockup)
       ctx.fillStyle = "#ffffff";
-      roundRect(fx + 36, fy + 40, 48, 48, 12);
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(fx + CARD_W, fy);
+      ctx.lineTo(fx + CARD_W, fy + 246);
+      ctx.bezierCurveTo(fx + 420, fy + 334, fx + 180, fy + 350, fx, fy + 292);
+      ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = "#4f46e5";
-      ctx.font = "bold 22px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("✦", fx + 60, fy + 73);
+      if (logoImg) {
+        const targetH = 128;
+        const targetW = Math.min(CARD_W - 88, (logoImg.naturalWidth / logoImg.naturalHeight) * targetH);
+        const drawH = (targetW / logoImg.naturalWidth) * logoImg.naturalHeight;
+        ctx.drawImage(logoImg, fx + CARD_W / 2 - targetW / 2, fy + 40, targetW, drawH);
+      } else {
+        ctx.fillStyle = "#1E1B4B";
+        ctx.font = "bold 32px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SN GENE LAB", fx + CARD_W / 2, fy + 110);
+      }
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 22px sans-serif";
-      ctx.textAlign = "left";
-      ctx.letterSpacing = "4px";
-      ctx.fillText("SNGENE LAB", fx + 96, fy + 72);
-      ctx.letterSpacing = "0px";
+      // Circular portrait overlapping the curve
+      const cx = fx + CARD_W / 2;
+      const cy = fy + 312;
+      const avatarR = 108;
 
-      const photoX = fx + CARD_W / 2 - 100;
-      const photoY = fy + 130;
-      const photoW = 200;
-      const photoH = 240;
-
-      ctx.fillStyle = "rgba(255,255,255,0.12)";
-      roundRect(photoX, photoY, photoW, photoH, 40);
+      ctx.fillStyle = "#312E81";
+      ctx.beginPath();
+      ctx.arc(cx, cy, avatarR, 0, Math.PI * 2);
       ctx.fill();
 
       const photoUrl = employee.photo_url;
@@ -314,41 +334,58 @@ function ProfilePage() {
             img.src = photoUrl;
           });
           ctx.save();
-          roundRect(photoX + 4, photoY + 4, photoW - 8, photoH - 8, 36);
+          ctx.beginPath();
+          ctx.arc(cx, cy, avatarR - 6, 0, Math.PI * 2);
           ctx.clip();
-          ctx.drawImage(img, photoX + 4, photoY + 4, photoW - 8, photoH - 8);
+          ctx.drawImage(img, cx - (avatarR - 6), cy - (avatarR - 6), (avatarR - 6) * 2, (avatarR - 6) * 2);
           ctx.restore();
         } catch {
           // ignore image load issues
         }
       } else {
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.font = "bold 96px sans-serif";
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.font = "bold 92px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(employee.full_name?.charAt(0) || "?", photoX + photoW / 2, photoY + photoH / 2);
+        ctx.fillText(employee.full_name?.charAt(0) || "?", cx, cy);
         ctx.textBaseline = "alphabetic";
       }
 
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, avatarR - 2, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 36px sans-serif";
+      ctx.font = "bold 40px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(employee.full_name || "", fx + CARD_W / 2, fy + 430);
+      ctx.fillText(employee.full_name || "", cx, fy + 480);
 
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
-      ctx.font = "600 18px sans-serif";
-      ctx.fillText((employee.designation || "").toUpperCase(), fx + CARD_W / 2, fy + 468);
+      const subtitle = `${employee.designation || "TEAM MEMBER"}${employee.department ? ` • ${employee.department}` : ""}`.toUpperCase();
+      ctx.fillStyle = "#c7d2fe";
+      ctx.font = "700 18px sans-serif";
+      ctx.fillText(subtitle, cx, fy + 520);
 
-      ctx.fillStyle = "rgba(255,255,255,0.12)";
-      roundRect(fx + CARD_W / 2 - 130, fy + CARD_H - 90, 260, 44, 22);
+      // Employee Code pill
+      const codeText = employee.employee_code || "EMP";
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      roundRect(cx - 88, fy + 550, 176, 42, 21);
       ctx.fill();
-      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 19px monospace";
+      ctx.fillText(codeText, cx, fy + 577);
+
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
       ctx.font = "700 15px sans-serif";
-      ctx.fillText("OFFICIAL IDENTITY CARD", fx + CARD_W / 2, fy + CARD_H - 60);
+      ctx.fillText("OFFICIAL IDENTITY CARD", cx, fy + CARD_H - 56);
 
       ctx.restore();
 
-      // Back card
+      // Back card (Back Option A: White Credentials Upper + Curved Indigo QR Footer)
       const bx = PAD + CARD_W + GAP;
       const by = PAD;
       roundRect(bx, by, CARD_W, CARD_H, RADIUS);
@@ -363,86 +400,107 @@ function ProfilePage() {
       roundRect(bx, by, CARD_W, CARD_H, RADIUS);
       ctx.clip();
 
-      ctx.fillStyle = "#4f46e5";
-      ctx.font = "bold 18px sans-serif";
-      ctx.textAlign = "left";
-      ctx.fillText("✦", bx + 36, by + 62);
-      ctx.fillStyle = "#1e293b";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText("SNGENE LAB", bx + 64, by + 62);
+      if (logoImg) {
+        const backLogoH = 74;
+        const backLogoW = Math.min(CARD_W - 220, (logoImg.naturalWidth / logoImg.naturalHeight) * backLogoH);
+        const backDrawH = (backLogoW / logoImg.naturalWidth) * logoImg.naturalHeight;
+        ctx.drawImage(logoImg, bx + 36, by + 24, backLogoW, backDrawH);
+      } else {
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("SN GENE LAB", bx + 36, by + 58);
+      }
+
+      // CREDENTIALS badge top-right
+      ctx.fillStyle = "#f1f5f9";
+      roundRect(bx + CARD_W - 172, by + 34, 136, 32, 16);
+      ctx.fill();
+      ctx.fillStyle = "#64748b";
+      ctx.font = "700 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CREDENTIALS", bx + CARD_W - 104, by + 54);
 
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(bx + 36, by + 82);
-      ctx.lineTo(bx + CARD_W - 36, by + 82);
+      ctx.moveTo(bx + 36, by + 112);
+      ctx.lineTo(bx + CARD_W - 36, by + 112);
       ctx.stroke();
 
-      const rows = [
-        { label: "EMPLOYEE ID", value: employee.employee_code || "—" },
-        { label: "DEPARTMENT", value: employee.department || "—" },
-        { label: "PHONE", value: employee.phone || "—" },
-        { label: "EMAIL", value: employee.email || "—" },
-      ];
+      const joinedStr = employee.joining_date
+        ? new Date(employee.joining_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+        : "—";
 
-      let rowY = by + 120;
-      for (const row of rows) {
+      const drawField = (label: string, val: string, x: number, y: number, maxWidth: number) => {
         ctx.fillStyle = "#94a3b8";
-        ctx.font = "700 16px sans-serif";
+        ctx.font = "700 14px sans-serif";
         ctx.textAlign = "left";
-        ctx.fillText(row.label, bx + 36, rowY);
-        ctx.fillStyle = "#1e293b";
-        ctx.font = "700 22px sans-serif";
-
-        const maxW = CARD_W - 72;
-        const chars = row.value.split("");
-        let line = "";
-        let valueY = rowY + 32;
-        for (const ch of chars) {
-          const testLine = line + ch;
-          if (ctx.measureText(testLine).width > maxW && line !== "") {
-            ctx.fillText(line, bx + 36, valueY);
-            line = ch;
-            valueY += 28;
-          } else {
-            line = testLine;
-          }
+        ctx.fillText(label, x, y);
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 21px sans-serif";
+        let out = val || "—";
+        while (ctx.measureText(out).width > maxWidth && out.length > 3) {
+          out = out.slice(0, -1);
         }
-        ctx.fillText(line, bx + 36, valueY);
-        rowY = valueY + 48;
-      }
+        if (out !== (val || "—")) out = out.slice(0, -1) + "…";
+        ctx.fillText(out, x, y + 30);
+      };
 
-      const qrSize = 180;
-      const qrX = bx + CARD_W / 2 - qrSize / 2;
-      const qrY = by + CARD_H - qrSize - 80;
+      const colW = (CARD_W - 96) / 2;
+      drawField("EMPLOYEE ID", employee.employee_code || "—", bx + 36, by + 150, colW);
+      drawField("JOINING DATE", joinedStr, bx + 60 + colW, by + 150, colW);
+      drawField("DEPARTMENT", employee.department || "—", bx + 36, by + 244, colW);
+      drawField("PHONE", employee.phone || "—", bx + 60 + colW, by + 244, colW);
+      drawField("WORK EMAIL", employee.email || "—", bx + 36, by + 338, CARD_W - 72);
 
-      ctx.fillStyle = "#f8fafc";
-      roundRect(qrX - 8, qrY - 8, qrSize + 16, qrSize + 16, 12);
+      // Curved Indigo QR Footer on Back Card (asymmetric diagonal wave matching Back Option A mockup)
+      const footerGrad = ctx.createLinearGradient(bx, by + 440, bx + CARD_W, by + CARD_H);
+      footerGrad.addColorStop(0, "#1E1B4B");
+      footerGrad.addColorStop(0.55, "#312E81");
+      footerGrad.addColorStop(1, "#4338CA");
+      ctx.fillStyle = footerGrad;
+      ctx.beginPath();
+      ctx.moveTo(bx, by + 530);
+      ctx.quadraticCurveTo(bx + CARD_W * 0.54, by + 602, bx + CARD_W, by + 448);
+      ctx.lineTo(bx + CARD_W, by + CARD_H);
+      ctx.lineTo(bx, by + CARD_H);
+      ctx.closePath();
       ctx.fill();
 
-      try {
-        const svgEl = document.querySelector("[data-pdf-qr]");
-        if (svgEl) {
-          const svgData = new XMLSerializer().serializeToString(svgEl);
-          const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
-          const url = URL.createObjectURL(svgBlob);
-          const qrImg = new Image();
-          await new Promise<void>((res) => {
-            qrImg.onload = () => res();
-            qrImg.onerror = () => res();
-            qrImg.src = url;
-          });
-          ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-          URL.revokeObjectURL(url);
-        }
-      } catch {
-        // ignore QR serialization issues
-      }
+      const isActiveStatus = !["terminated", "resigned"].includes((employee.status || "active").toLowerCase());
+      const badgeLabel = isActiveStatus ? "● ACTIVE EMPLOYEE" : `● ${(employee.status || "").toUpperCase()}`;
 
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "600 14px sans-serif";
+      ctx.fillStyle = isActiveStatus ? "rgba(16,185,129,0.22)" : "rgba(244,63,94,0.25)";
+      roundRect(bx + CARD_W / 2 - 118, by + 564, 236, 38, 19);
+      ctx.fill();
+      ctx.strokeStyle = isActiveStatus ? "rgba(52,211,153,0.45)" : "rgba(251,113,133,0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = isActiveStatus ? "#a7f3d0" : "#fecdd3";
+      ctx.font = "700 15px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("SCAN TO VERIFY STATUS", bx + CARD_W / 2, by + CARD_H - 32);
+      ctx.fillText(badgeLabel, bx + CARD_W / 2, by + 588);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText("SN GENE LAB • HEAD OFFICE", bx + CARD_W / 2, by + 642);
+
+      ctx.fillStyle = "#c7d2fe";
+      ctx.font = "600 16px sans-serif";
+      ctx.fillText("Surat, Gujarat  ·  hr@sngenelab.com", bx + CARD_W / 2, by + 672);
+
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      roundRect(bx + 42, by + 708, CARD_W - 84, 72, 16);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = "#e0e7ff";
+      ctx.font = "600 15px sans-serif";
+      ctx.fillText("Property of SN Gene Lab.", bx + CARD_W / 2, by + 738);
+      ctx.fillText("If found, please return to HR.", bx + CARD_W / 2, by + 762);
 
       ctx.restore();
 
@@ -713,7 +771,7 @@ function ProfilePage() {
               {/* 3D Flipping Card */}
               <div
                 onClick={() => setIsFlipped(!isFlipped)}
-                className="relative w-[270px] h-[405px] cursor-pointer select-none shrink-0"
+                className="relative w-[280px] h-[440px] cursor-pointer select-none shrink-0"
                 style={{ perspective: "1000px" }}
               >
                 <div
@@ -723,38 +781,54 @@ function ProfilePage() {
                     transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
                   }}
                 >
-                  {/* Front Side */}
+                  {/* Front Side (Option 1: White Brand Header + Deep Indigo Lower Card) */}
                   <div
-                    className="absolute inset-0 rounded-[28px] overflow-hidden shadow-xl flex flex-col items-center p-6 text-white bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700"
-                    style={{ backfaceVisibility: "hidden" }}
+                    className={cn(
+                      "absolute inset-0 rounded-[28px] overflow-hidden shadow-2xl flex flex-col items-center text-white bg-gradient-to-br from-[#1E1B4B] via-[#312E81] to-[#4338CA] transition-opacity duration-150 delay-150",
+                      isFlipped ? "opacity-0 pointer-events-none" : "opacity-100 z-10"
+                    )}
+                    style={{
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "rotateY(0deg) translateZ(1px)",
+                    }}
                   >
-                    <div className="absolute top-0 inset-x-0 h-28 bg-white/10 backdrop-blur-xl rounded-b-[36px]" />
-                    <div className="relative flex items-center gap-2 mb-5 opacity-95">
-                      <div className="size-6 rounded-lg bg-white flex items-center justify-center">
-                        <ShieldCheck className="size-4 text-indigo-600" />
-                      </div>
-                      <span className="font-display font-black tracking-widest text-xs uppercase">
-                        SNGene Lab
-                      </span>
+                    {/* Crisp SVG curved white top brand header matching Option 1 mockup */}
+                    <div className="relative w-full h-[184px] shrink-0 flex items-start justify-center pt-5 px-5">
+                      <svg
+                        viewBox="0 0 280 184"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 w-full h-full pointer-events-none"
+                      >
+                        <path d="M0,0 H280 V128 C210,174 90,182 0,152 Z" fill="#ffffff" />
+                      </svg>
+                      <img
+                        src="/logo.png"
+                        alt="SN Gene Lab"
+                        className="relative z-10 w-[86%] max-w-[232px] h-[90px] object-contain"
+                      />
                     </div>
 
-                    <div className="relative group/photo mt-1">
-                      <div className="w-28 h-36 rounded-[32px] border-4 border-white/30 p-1 mb-3 shadow-2xl overflow-hidden bg-white/10 backdrop-blur-md">
+                    <div
+                      className="relative group/photo -mt-[68px] z-10 shrink-0"
+                      style={{ backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}
+                    >
+                      <div className="size-[116px] rounded-full border-4 border-white shadow-xl overflow-hidden bg-indigo-950">
                         {employee.photo_url ? (
                           <img
                             src={employee.photo_url}
                             alt={employee.full_name}
-                            className="size-full object-cover rounded-[26px]"
+                            className="size-full object-cover"
                           />
                         ) : (
-                          <div className="size-full rounded-[26px] flex items-center justify-center text-5xl font-black">
+                          <div className="size-full flex items-center justify-center text-4xl font-black text-white">
                             {employee.full_name?.charAt(0)}
                           </div>
                         )}
                       </div>
                       <label
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute inset-0 mb-3 flex items-center justify-center bg-black/40 opacity-0 group-hover/photo:opacity-100 transition-opacity cursor-pointer rounded-[32px]"
+                        className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 group-hover/photo:opacity-100 transition-opacity cursor-pointer rounded-full"
                       >
                         <Camera className="size-7 text-white" />
                         <input
@@ -767,85 +841,154 @@ function ProfilePage() {
                       </label>
                     </div>
 
-                    <div className="relative text-center mt-1">
-                      <h2 className="text-xl font-black tracking-tight">{employee.full_name}</h2>
-                      <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/70 mt-1">
+                    <div className="relative px-5 pt-3.5 pb-6 flex-1 flex flex-col items-center text-center w-full">
+                      <h2 className="text-[22px] font-black tracking-tight text-white leading-tight line-clamp-2">
+                        {employee.full_name}
+                      </h2>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-indigo-200 mt-1">
                         {employee.designation || "Team Member"}
+                        {employee.department ? ` • ${employee.department}` : ""}
                       </p>
-                    </div>
 
-                    <div className="mt-auto py-1 px-4 rounded-full bg-white/15 backdrop-blur-md border border-white/15 text-[9px] font-bold tracking-widest uppercase text-white/90">
-                      Official Identity Card
+                      <div className="mt-3 px-4 py-1 rounded-full bg-white/15 border border-white/25 text-xs font-mono font-bold tracking-wider text-white">
+                        {employee.employee_code}
+                      </div>
+
+                      <div className="mt-auto inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.18em] uppercase text-indigo-200/90">
+                        <ShieldCheck className="size-3.5 text-indigo-300" />
+                        Official Identity Card
+                      </div>
                     </div>
                   </div>
 
-                  {/* Back Side */}
+                  {/* Back Side (Back Option A: White Credentials Upper + Curved Indigo QR Footer) */}
                   <div
-                    className="absolute inset-0 rounded-[28px] overflow-hidden shadow-xl flex flex-col p-6 text-slate-900 bg-white border border-slate-200"
+                    className={cn(
+                      "absolute inset-0 rounded-[28px] overflow-hidden shadow-2xl flex flex-col text-slate-900 bg-white border border-slate-200 transition-opacity duration-150 delay-150",
+                      isFlipped ? "opacity-100 z-10" : "opacity-0 pointer-events-none"
+                    )}
                     style={{
                       backfaceVisibility: "hidden",
-                      transform: "rotateY(180deg)",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "rotateY(180deg) translateZ(1px)",
                     }}
                   >
-                    <div className="flex items-center gap-1.5 border-b border-slate-100 pb-3 mb-4">
-                      <ShieldCheck className="size-4 text-indigo-600" />
-                      <span className="font-display font-black tracking-wider text-[10px] uppercase text-slate-800">
-                        SNGene Lab
-                      </span>
+                    <div className="p-5 pb-1 flex-1 flex flex-col">
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3.5">
+                        <img src="/logo.png" alt="SN Gene Lab" className="h-11 w-auto max-w-[140px] object-contain" />
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-[9px] font-black uppercase tracking-wider text-slate-500">
+                          Credentials
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-left">
+                        <div>
+                          <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
+                            Employee ID
+                          </span>
+                          <span className="font-bold font-mono text-xs text-slate-900">
+                            {employee.employee_code || "—"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
+                            Joined
+                          </span>
+                          <span className="font-bold text-xs text-slate-900">
+                            {employee.joining_date
+                              ? new Date(employee.joining_date).toLocaleDateString("en-GB", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "—"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
+                            Department
+                          </span>
+                          <span className="font-bold text-xs text-slate-900 truncate block">
+                            {employee.department || "—"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
+                            Phone
+                          </span>
+                          <span className="font-bold text-xs text-slate-900 truncate block">
+                            {employee.phone || "—"}
+                          </span>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
+                            Work Email
+                          </span>
+                          <span className="font-bold text-slate-900 text-xs truncate block">
+                            {employee.email || "—"}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="space-y-3 text-sm font-medium">
-                      <div>
-                        <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
-                          Employee ID
+                    {/* Asymmetric Curved Indigo Office & Return-to-HR Footer (No QR) */}
+                    <div className="relative h-[182px] shrink-0 flex flex-col items-center justify-end pb-4 px-5 text-white text-center">
+                      <svg
+                        viewBox="0 0 280 182"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 w-full h-full pointer-events-none"
+                      >
+                        <defs>
+                          <linearGradient id="idCardBackFooterGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="#1E1B4B" />
+                            <stop offset="55%" stopColor="#312E81" />
+                            <stop offset="100%" stopColor="#4338CA" />
+                          </linearGradient>
+                        </defs>
+                        <path d="M0,44 Q150,78 280,6 V182 H0 Z" fill="url(#idCardBackFooterGrad)" />
+                      </svg>
+                      <div className="relative z-10 w-full space-y-2.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider border",
+                            ["terminated", "resigned"].includes((employee.status || "active").toLowerCase())
+                              ? "bg-rose-500/20 border-rose-400/35 text-rose-200"
+                              : "bg-emerald-500/20 border-emerald-400/35 text-emerald-200"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "size-1.5 rounded-full",
+                              ["terminated", "resigned"].includes((employee.status || "active").toLowerCase())
+                                ? "bg-rose-400"
+                                : "bg-emerald-400"
+                            )}
+                          />
+                          {["terminated", "resigned"].includes((employee.status || "active").toLowerCase())
+                            ? employee.status
+                            : "Active Employee"}
                         </span>
-                        <span className="font-bold font-mono text-slate-800">
-                          {employee.employee_code}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
-                          Department
-                        </span>
-                        <span className="font-bold text-slate-800">{employee.department || "—"}</span>
-                      </div>
-                      <div>
-                        <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
-                          Phone Number
-                        </span>
-                        <span className="font-bold text-slate-800">{employee.phone || "—"}</span>
-                      </div>
-                      <div>
-                        <span className="text-[8px] font-black uppercase text-slate-400 tracking-wider block">
-                          Work Email
-                        </span>
-                        <span className="font-bold text-slate-800 text-xs truncate block">
-                          {employee.email}
-                        </span>
-                      </div>
-                    </div>
 
-                    <div className="mt-auto flex flex-col items-center gap-1.5">
-                      <div className="p-1.5 rounded-xl bg-slate-50 border">
-                        <QRCodeSVG
-                          value={`SNGENE_ID:${employee.id}`}
-                          size={76}
-                          level="H"
-                          includeMargin={false}
-                          fgColor="#0f172a"
-                          bgColor="white"
-                        />
+                        <div>
+                          <div className="text-[11px] font-black tracking-wide uppercase text-white">
+                            SN Gene Lab • Head Office
+                          </div>
+                          <div className="text-[10px] text-indigo-200 mt-0.5">
+                            Surat, Gujarat · hr@sngenelab.com
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-white/10 border border-white/15 px-3 py-1.5 text-[9px] text-indigo-100 leading-snug">
+                          Property of SN Gene Lab. If found, please return to HR.
+                        </div>
                       </div>
-                      <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">
-                        Scan to Verify Status
-                      </span>
                     </div>
                   </div>
                 </div>
               </div>
 
               <p className="text-[11px] text-muted-foreground mt-4 font-semibold">
-                Tap card to flip front &amp; back QR
+                Tap card to flip front &amp; back
               </p>
 
               {/* Hidden ref preserved */}
@@ -1074,19 +1217,6 @@ function ProfilePage() {
           />
         </TabsContent>
       </Tabs>
-
-      {/* Always-mounted QR source for PDF generation regardless of active tab */}
-      <div className="hidden" aria-hidden="true">
-        <QRCodeSVG
-          data-pdf-qr
-          value={`SNGENE_ID:${employee.id}`}
-          size={180}
-          level="H"
-          includeMargin={false}
-          fgColor="#0f172a"
-          bgColor="white"
-        />
-      </div>
 
       {/* PIN Modal */}
       <Dialog open={isPinModalOpen} onOpenChange={setIsPinModalOpen}>
