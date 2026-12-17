@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { useMyEmployee } from "@/hooks/useMyEmployee";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Sheet,
@@ -27,20 +28,34 @@ export function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, role } = useAuth();
+  const { myEmployee } = useMyEmployee();
   const [quickOpen, setQuickOpen] = useState(false);
 
   const isReviewer = role === "admin" || role === "manager" || role === "hr";
 
   const { data: pendingCount = 0 } = useQuery({
-    queryKey: ["mobile-nav-pending", user?.id, role],
-    enabled: !!user && isReviewer,
+    queryKey: ["mobile-nav-pending", user?.id, role, myEmployee?.full_name],
+    enabled: !!user && isReviewer && (role !== "manager" || !!myEmployee?.full_name),
     staleTime: 30_000,
     queryFn: async () => {
-      const [lv, att] = await Promise.all([
-        (supabase.from("leaves") as any).select("id").eq("status", "pending"),
-        (supabase.from("manual_attendance_requests" as any) as any).select("id").ilike("status", "pending"),
-      ]);
-      return ((lv.data as any[])?.length || 0) + ((att.data as any[])?.length || 0);
+      let lvQuery = (supabase.from("leaves") as any)
+        .select("id, employees:employees!leaves_employee_id_fkey!inner(reporting_manager)")
+        .ilike("status", "pending");
+      let attQuery = (supabase.from("manual_attendance_requests" as any) as any)
+        .select("id, employees(reporting_manager)")
+        .ilike("status", "pending");
+
+      if (role === "manager" && myEmployee?.full_name) {
+        lvQuery = lvQuery.eq("employees.reporting_manager", myEmployee.full_name);
+      }
+
+      const [lv, att] = await Promise.all([lvQuery, attQuery]);
+      const leavesList = (lv.data as any[]) || [];
+      let attList = (att.data as any[]) || [];
+      if (role === "manager" && myEmployee?.full_name) {
+        attList = attList.filter((r: any) => r.employees?.reporting_manager === myEmployee.full_name);
+      }
+      return leavesList.length + attList.length;
     },
   });
 

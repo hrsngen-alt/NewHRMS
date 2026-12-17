@@ -30,7 +30,7 @@ export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { rol
       if (role === "manager" && myName) {
         // Managers only see their direct reports
         query = query.eq("employees.reporting_manager", myName);
-      } else if (role !== "admin") {
+      } else if (role !== "admin" && role !== "hr") {
         return [];
       }
 
@@ -41,7 +41,7 @@ export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { rol
       }
       return data || [];
     },
-    enabled: role === "admin" || !!myName
+    enabled: role === "admin" || role === "hr" || !!myName
   });
 
   const filteredLeaves = useMemo(() => leaves.filter((l: any) => {
@@ -50,7 +50,7 @@ export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { rol
     return searchString.includes(q.toLowerCase());
   }), [leaves, q]);
 
-  const pendingLeaves = useMemo(() => filteredLeaves.filter((l: any) => l.status === "pending"), [filteredLeaves]);
+  const pendingLeaves = useMemo(() => filteredLeaves.filter((l: any) => (l.status || "").toLowerCase() === "pending"), [filteredLeaves]);
   
   const leavesOnCalendarDate = useMemo(() => {
     if (!calendarDate) return [];
@@ -100,6 +100,8 @@ export function TeamApprovalsTab({ role, myEmployeeId, myUserId, myName }: { rol
     qc.invalidateQueries({ queryKey: ["employee-360-leaves"] });
     qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     qc.invalidateQueries({ queryKey: ["live-team-roll-call"] });
+    qc.invalidateQueries({ queryKey: ["mobile-nav-pending"] });
+    qc.invalidateQueries({ queryKey: ["nav-pending-badges"] });
   };
 
   if (isLoading) return <PageSkeleton rows={4} />;

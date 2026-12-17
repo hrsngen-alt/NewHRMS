@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { Check, X, Clock, ShieldCheck, Search, CheckCircle2, XCircle, ListFilter } from 'lucide-react';
-import { useState } from 'react';
+import { Check, X, Clock, ShieldCheck, Search, CheckCircle2, XCircle, CalendarDays } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { useMyEmployee } from '@/hooks/useMyEmployee';
 import { PageSkeleton } from '@/components/ui/page-states';
+import { TeamApprovalsTab } from '@/components/leaves/TeamApprovalsTab';
 
 export const Route = createFileRoute('/approvals')({
   component: () => (
@@ -31,9 +32,38 @@ function ApprovalsPage() {
   const [department, setDepartment] = useState("all");
   const [month, setMonth] = useState("all");
   const [date, setDate] = useState("");
+  const [activeCategory, setActiveCategory] = useState<"leaves" | "attendance">("leaves");
+  const [hasPickedTab, setHasPickedTab] = useState(false);
   const [activeQueue, setActiveQueue] = useState<"pending" | "approved" | "rejected" | "all">("pending");
 
   const isManagerOrAdmin = role === 'admin' || role === 'manager' || role === 'hr';
+  const myName =
+    myEmployee?.full_name ||
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    user?.email?.split('@')[0];
+
+  const { data: teamLeaves = [], isLoading: leavesLoading } = useQuery({
+    queryKey: ['team-leaves', role, myEmployee?.id],
+    enabled: isManagerOrAdmin && (role === 'admin' || role === 'hr' || !!myName),
+    queryFn: async () => {
+      let query = (supabase.from('leaves' as any) as any)
+        .select('*, employees:employees!leaves_employee_id_fkey!inner(full_name, employee_code, reporting_manager, department)')
+        .order('created_at', { ascending: false });
+
+      if (role === 'manager' && myName) {
+        query = query.eq('employees.reporting_manager', myName);
+      } else if (role !== 'admin' && role !== 'hr') {
+        return [];
+      }
+
+      const { data, error } = await query;
+      if (error) return [];
+      return (data as any[]) || [];
+    },
+  });
+
+  const pendingLeavesCount = teamLeaves.filter((l: any) => (l.status || '').toLowerCase() === 'pending').length;
 
   const { data: requests = [], isLoading } = useQuery({
     queryKey: ['manual-attendance-approvals', role, myEmployee?.id, myEmployee?.full_name],
@@ -84,6 +114,8 @@ function ApprovalsPage() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['manual-attendance-approvals'] });
+      qc.invalidateQueries({ queryKey: ['mobile-nav-pending'] });
+      qc.invalidateQueries({ queryKey: ['nav-pending-badges'] });
     }
   });
 
@@ -115,8 +147,19 @@ function ApprovalsPage() {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['manual-attendance-approvals'] });
+      qc.invalidateQueries({ queryKey: ['mobile-nav-pending'] });
+      qc.invalidateQueries({ queryKey: ['nav-pending-badges'] });
     }
   });
+
+  useEffect(() => {
+    if (hasPickedTab || isLoading || leavesLoading) return;
+    if (pendingLeavesCount > 0) {
+      setActiveCategory('leaves');
+    } else if (requests.some((r: any) => (r.status || '').toLowerCase() === 'pending')) {
+      setActiveCategory('attendance');
+    }
+  }, [hasPickedTab, isLoading, leavesLoading, pendingLeavesCount, requests]);
 
   if (loading && !role) {
     return <PageSkeleton rows={5} />;
@@ -139,13 +182,13 @@ function ApprovalsPage() {
     return true;
   });
 
-  const pendingRequests = filteredRequests.filter((r: any) => r.status === 'Pending');
-  const approvedRequests = filteredRequests.filter((r: any) => r.status === 'Approved');
-  const rejectedRequests = filteredRequests.filter((r: any) => r.status === 'Rejected');
+  const pendingRequests = filteredRequests.filter((r: any) => (r.status || '').toLowerCase() === 'pending');
+  const approvedRequests = filteredRequests.filter((r: any) => (r.status || '').toLowerCase() === 'approved');
+  const rejectedRequests = filteredRequests.filter((r: any) => (r.status || '').toLowerCase() === 'rejected');
   const pastRequests = filteredRequests.filter((r: any) =>
-    activeQueue === 'approved' ? r.status === 'Approved'
-    : activeQueue === 'rejected' ? r.status === 'Rejected'
-    : r.status !== 'Pending'
+    activeQueue === 'approved' ? (r.status || '').toLowerCase() === 'approved'
+    : activeQueue === 'rejected' ? (r.status || '').toLowerCase() === 'rejected'
+    : (r.status || '').toLowerCase() !== 'pending'
   );
 
   return (
@@ -158,13 +201,13 @@ function ApprovalsPage() {
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
-              <ShieldCheck className="size-3.5 text-indigo-300" /> Manual Punch Verification
+              <ShieldCheck className="size-3.5 text-indigo-300" /> Unified Approval Center
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Attendance Approvals
+              Approvals
             </h1>
             <p className="text-sm font-medium text-indigo-200/80">
-              Review, approve, or reject employee manual check-in and check-out requests.
+              Review and act on pending leave requests and manual check-in/check-out requests.
             </p>
           </div>
         </div>
@@ -173,75 +216,141 @@ function ApprovalsPage() {
         <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
           <button
             type="button"
-            onClick={() => setActiveQueue("pending")}
+            onClick={() => {
+              setHasPickedTab(true);
+              setActiveCategory("leaves");
+            }}
             className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
-              activeQueue === "pending"
+              activeCategory === "leaves"
                 ? "bg-amber-500/25 border-amber-400/50"
                 : "bg-white/10 border-white/15 hover:bg-white/15"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Pending Queue</span>
-              <Clock className="size-4 text-amber-300" />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Pending Leaves</span>
+              <CalendarDays className="size-4 text-amber-300" />
             </div>
-            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{pendingRequests.length}</p>
-            <p className="text-[11px] text-indigo-200/75 mt-0.5">Awaiting your review</p>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{pendingLeavesCount}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Tap to review leave requests</p>
           </button>
 
           <button
             type="button"
-            onClick={() => setActiveQueue("approved")}
+            onClick={() => {
+              setHasPickedTab(true);
+              setActiveCategory("attendance");
+              setActiveQueue("pending");
+            }}
             className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
-              activeQueue === "approved"
-                ? "bg-emerald-500/25 border-emerald-400/50"
-                : "bg-white/10 border-white/15 hover:bg-white/15"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Approved</span>
-              <CheckCircle2 className="size-4 text-emerald-300" />
-            </div>
-            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{approvedRequests.length}</p>
-            <p className="text-[11px] text-indigo-200/75 mt-0.5">Click to filter approved</p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveQueue("rejected")}
-            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
-              activeQueue === "rejected"
-                ? "bg-rose-500/25 border-rose-400/50"
-                : "bg-white/10 border-white/15 hover:bg-white/15"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-rose-200">Rejected</span>
-              <XCircle className="size-4 text-rose-300" />
-            </div>
-            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{rejectedRequests.length}</p>
-            <p className="text-[11px] text-indigo-200/75 mt-0.5">Click to filter rejected</p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveQueue("all")}
-            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
-              activeQueue === "all"
+              activeCategory === "attendance" && activeQueue === "pending"
                 ? "bg-indigo-500/25 border-indigo-400/50"
                 : "bg-white/10 border-white/15 hover:bg-white/15"
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Total Logs</span>
-              <ListFilter className="size-4 text-indigo-300" />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Pending Punches</span>
+              <Clock className="size-4 text-indigo-300" />
             </div>
-            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{filteredRequests.length}</p>
-            <p className="text-[11px] text-indigo-200/75 mt-0.5">Filtered across criteria</p>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{pendingRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Manual attendance requests</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setHasPickedTab(true);
+              setActiveCategory("attendance");
+              setActiveQueue("approved");
+            }}
+            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
+              activeCategory === "attendance" && activeQueue === "approved"
+                ? "bg-emerald-500/25 border-emerald-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Approved Punches</span>
+              <CheckCircle2 className="size-4 text-emerald-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{approvedRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Manual punch history</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setHasPickedTab(true);
+              setActiveCategory("attendance");
+              setActiveQueue("rejected");
+            }}
+            className={`text-left rounded-2xl border backdrop-blur-md p-4 transition-all ${
+              activeCategory === "attendance" && activeQueue === "rejected"
+                ? "bg-rose-500/25 border-rose-400/50"
+                : "bg-white/10 border-white/15 hover:bg-white/15"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-rose-200">Rejected Punches</span>
+              <XCircle className="size-4 text-rose-300" />
+            </div>
+            <p className="text-2xl font-black text-white mt-1.5 tabular-nums">{rejectedRequests.length}</p>
+            <p className="text-[11px] text-indigo-200/75 mt-0.5">Declined punch requests</p>
           </button>
         </div>
       </div>
 
-      {/* Queue Switcher Pills */}
+      {/* Category Switcher: Leave Requests vs Manual Punches */}
+      <div className="inline-flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 w-full sm:w-auto">
+        <button
+          type="button"
+          onClick={() => {
+            setHasPickedTab(true);
+            setActiveCategory("leaves");
+          }}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all ${
+            activeCategory === "leaves"
+              ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+          }`}
+        >
+          <CalendarDays className="size-4" /> Leave Approvals
+          {pendingLeavesCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white">
+              {pendingLeavesCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setHasPickedTab(true);
+            setActiveCategory("attendance");
+          }}
+          className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all ${
+            activeCategory === "attendance"
+              ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+          }`}
+        >
+          <Clock className="size-4" /> Manual Punches
+          {pendingRequests.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white">
+              {pendingRequests.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeCategory === "leaves" ? (
+        <TeamApprovalsTab
+          role={role!}
+          myEmployeeId={myEmployee?.id}
+          myUserId={user?.id}
+          myName={myName}
+        />
+      ) : (
+      <>
+      {/* Manual Punch Queue Switcher Pills */}
       <div className="flex flex-wrap items-center gap-2">
         {[
           { id: "pending", label: `Pending (${pendingRequests.length})` },
@@ -511,6 +620,8 @@ function ApprovalsPage() {
         </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }
