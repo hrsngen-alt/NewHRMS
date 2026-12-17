@@ -33,6 +33,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "../lib/utils";
 import { getEmployeeKycStatus } from "@/lib/kyc";
 import { findEmployeeByRegisteredEmail } from "@/lib/employee-auth";
+import { EmployeeDocumentsVault } from "@/components/EmployeeDocumentsVault";
 import { PageSkeleton, EmptyState } from "@/components/ui/page-states";
 import { QRCodeSVG } from "qrcode.react";
 import { useRef, useState, useEffect } from "react";
@@ -675,6 +676,12 @@ function ProfilePage() {
               )}
             </TabsTrigger>
             <TabsTrigger
+              value="documents"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-1 py-3 text-sm font-bold text-muted-foreground data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400"
+            >
+              Documents &amp; Education
+            </TabsTrigger>
+            <TabsTrigger
               value="security"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none px-1 py-3 text-sm font-bold text-muted-foreground data-[state=active]:text-indigo-600 dark:data-[state=active]:text-indigo-400"
             >
@@ -1056,6 +1063,15 @@ function ProfilePage() {
               </p>
             )}
           </div>
+        </TabsContent>
+
+        {/* ── TAB 4: DOCUMENTS & EDUCATION UPLOAD VAULT ── */}
+        <TabsContent value="documents" className="mt-0">
+          <EmployeeDocumentsVault
+            employeeId={employee.id}
+            employeeName={employee.full_name}
+            canManage={true}
+          />
         </TabsContent>
       </Tabs>
 

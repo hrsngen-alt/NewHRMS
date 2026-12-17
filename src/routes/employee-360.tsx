@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { InitiateExitDialog } from "@/components/InitiateExitDialog";
+import { EmployeeDocumentsVault } from "@/components/EmployeeDocumentsVault";
 import { enumerateLeaveDates } from "@/lib/leave-utils";
 import { generatePayslipPDF } from "@/lib/payslip";
 
@@ -211,8 +212,20 @@ function Employee360Page() {
   });
 
   // Calculate quick stats
-  const approvedLeaves = leaves.filter((l: any) => l.status === "approved").reduce((acc: number, curr: any) => acc + curr.days, 0);
-  const totalCTC = employee ? (employee.basic_salary + employee.hra + employee.special_allowance + employee.conveyance + employee.medical) * 12 : 0;
+  const approvedLeaves = leaves.filter((l: any) => l.status === "approved").reduce((acc: number, curr: any) => acc + Number(curr.days || 0), 0);
+  const monthlyGross = employee
+    ? Number(employee.basic_salary || 0) +
+      Number(employee.hra || 0) +
+      Number(employee.special_allowance || 0) +
+      Number(employee.conveyance || 0) +
+      Number(employee.medical || 0) +
+      Number(employee.bonus || 0)
+    : 0;
+  const totalCTC = monthlyGross * 12;
+  const companyExpYears = employee?.joining_date
+    ? Math.max(0, Math.floor((new Date().getTime() - new Date(employee.joining_date).getTime()) / (1000 * 3600 * 24 * 365.25)))
+    : 0;
+  const hasKycComplete = Boolean(employee?.pan_number && employee?.aadhaar_number && employee?.bank_account);
   const recentRating = performance.length > 0 ? performance[0].rating : "N/A";
 
   const getMonthName = (m: number) => {
@@ -338,36 +351,34 @@ function Employee360Page() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
-      {/* Style 1: Dark Indigo Hero Command Banner */}
+      {/* Style 1: Unified Dark Indigo Hero Profile Banner */}
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-7 shadow-xl border border-indigo-900/40 relative overflow-hidden">
         <div className="absolute -right-24 -top-24 size-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none" />
         <div className="absolute -left-16 -bottom-24 size-64 rounded-full bg-sky-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
-                <Activity className="size-3.5 text-indigo-300" /> 360° Lifecycle Profile
+        {/* Top Bar: Eyebrow + Search & Action Controls */}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-indigo-200">
+              <Activity className="size-3.5 text-indigo-300" /> Employee 360° Workspace
+            </span>
+            {employee && (
+              <span className={cn(
+                "px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                (employee.status || "").toLowerCase() === "terminated"
+                  ? "bg-rose-500/25 text-rose-200 border-rose-400/40"
+                  : (employee.status || "").toLowerCase() === "resigned"
+                    ? "bg-amber-500/25 text-amber-200 border-amber-400/40"
+                    : "bg-emerald-500/25 text-emerald-200 border-emerald-400/40"
+              )}>
+                {employee.status || "Active"}
               </span>
-              {employee && (
-                <span className={cn(
-                  "px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border",
-                  ["terminated", "resigned"].includes((employee.status || "").toLowerCase())
-                    ? "bg-rose-500/20 text-rose-200 border-rose-400/30"
-                    : "bg-emerald-500/20 text-emerald-200 border-emerald-400/30"
-                )}>
-                  {employee.status || "Active"}
-                </span>
-              )}
-            </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">
-              {employee ? `${employee.full_name} — 360° Profile` : "Employee 360° Profile"}
-            </h1>
-            <p className="text-sm font-medium text-indigo-200/80">
-              {employee
-                ? `${employee.employee_code} · ${employee.department || "Staff"} · ${employee.designation || "Employee"}`
-                : "Complete overview of employee lifecycle, attendance, compensation, and documents."}
-            </p>
+            )}
+            {employee && ["terminated", "resigned"].includes((employee.status || "").toLowerCase()) && (
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-200 border border-rose-400/30">
+                {(employee as any).login_enabled === false ? "Login Disabled" : "Exit Active"}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
@@ -378,7 +389,7 @@ function Employee360Page() {
                     variant="outline"
                     role="combobox"
                     aria-expanded={isEmpComboboxOpen}
-                    className="w-full sm:w-[270px] h-11 rounded-xl justify-between border-white/20 bg-white/10 hover:bg-white/20 text-white hover:text-white font-semibold"
+                    className="w-full sm:w-[270px] h-10 rounded-xl justify-between border-white/20 bg-white/10 hover:bg-white/20 text-white hover:text-white font-semibold"
                   >
                     <span className="truncate">
                       {selectedEmpId
@@ -426,7 +437,7 @@ function Employee360Page() {
             )}
 
             {isAdmin && selectedEmpId && (
-              <Button variant="outline" className="h-11 rounded-xl gap-2 font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white" asChild>
+              <Button variant="outline" className="h-10 rounded-xl gap-2 font-bold bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white" asChild>
                 <a href={`/employees?edit=${selectedEmpId}`}>
                   <Pencil className="size-4" /> Edit Profile
                 </a>
@@ -437,7 +448,7 @@ function Employee360Page() {
               <>
                 <Button
                   variant="destructive"
-                  className="h-11 rounded-xl gap-2 font-bold bg-rose-600 hover:bg-rose-700"
+                  className="h-10 rounded-xl gap-2 font-bold bg-rose-600 hover:bg-rose-700"
                   onClick={() => setIsExitDialogOpen(true)}
                 >
                   <UserX className="size-4" /> Initiate Exit
@@ -450,8 +461,8 @@ function Employee360Page() {
               </>
             )}
 
-            <Button onClick={() => window.print()} variant="outline" size="icon" className="h-11 w-11 rounded-xl shrink-0 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white" title="Print Profile" disabled={!selectedEmpId}>
-              <Printer className="size-5" />
+            <Button onClick={() => window.print()} variant="outline" size="icon" className="h-10 w-10 rounded-xl shrink-0 bg-white/10 hover:bg-white/20 text-white border-white/20 hover:text-white" title="Print Profile" disabled={!selectedEmpId}>
+              <Printer className="size-4" />
             </Button>
             <Button
               onClick={() => {
@@ -467,14 +478,146 @@ function Employee360Page() {
               }}
               variant="default"
               size="icon"
-              className="h-11 w-11 rounded-xl shrink-0 bg-indigo-500 hover:bg-indigo-400 text-white"
+              className="h-10 w-10 rounded-xl shrink-0 bg-indigo-500 hover:bg-indigo-400 text-white"
               title="Share"
               disabled={!selectedEmpId}
             >
-              <Share2 className="size-5" />
+              <Share2 className="size-4" />
             </Button>
           </div>
         </div>
+
+        {/* Unified Employee Identity & Contact Section inside Hero */}
+        {employee ? (
+          <>
+            <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-5 mt-6">
+              <div className="relative shrink-0">
+                {employee.photo_url ? (
+                  <img src={employee.photo_url} alt={employee.full_name} className="size-20 md:size-24 rounded-2xl object-cover shadow-xl border-2 border-white/25" />
+                ) : (
+                  <div className="size-20 md:size-24 rounded-2xl bg-white/10 border-2 border-white/20 flex items-center justify-center text-white font-black text-3xl shadow-xl">
+                    {employee.full_name?.charAt(0)}
+                  </div>
+                )}
+                <span
+                  className={cn(
+                    "absolute -bottom-1 -right-1 size-4 rounded-full border-2 border-slate-900",
+                    ["terminated", "resigned"].includes((employee.status || "").toLowerCase()) ? "bg-rose-500" : "bg-emerald-400"
+                  )}
+                />
+              </div>
+
+              <div className="flex-1 text-center md:text-left min-w-0">
+                <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white truncate">
+                  {employee.full_name}
+                </h1>
+                <p className="text-indigo-200 font-semibold text-sm sm:text-base flex flex-wrap items-center justify-center md:justify-start gap-2 mt-1">
+                  <Briefcase className="size-4 text-indigo-300" />
+                  <span>{employee.designation || "Team Member"}</span>
+                  <span className="text-white/30">•</span>
+                  <span className="text-indigo-100">{employee.department || "General"}</span>
+                </p>
+
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mt-3 text-xs font-semibold text-indigo-100">
+                  <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1 rounded-full">
+                    <User className="size-3.5 text-indigo-300" /> {employee.employee_code}
+                  </span>
+                  {employee.email && (
+                    <a href={`mailto:${employee.email}`} className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 rounded-full transition-colors">
+                      <Mail className="size-3.5 text-indigo-300" /> {employee.email}
+                    </a>
+                  )}
+                  {employee.phone && (
+                    <a href={`tel:${employee.phone}`} className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1 rounded-full transition-colors">
+                      <Phone className="size-3.5 text-indigo-300" /> {employee.phone}
+                    </a>
+                  )}
+                  {employee.joining_date && (
+                    <span className="inline-flex items-center gap-1.5 bg-white/10 border border-white/15 px-3 py-1 rounded-full">
+                      <CalendarDays className="size-3.5 text-indigo-300" /> Joined {new Date(employee.joining_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Frosted-Glass KPI Badges */}
+            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setActiveTab("attendance")}
+                className="text-left rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-200">Attendance &amp; Tenure</span>
+                  <Clock className="size-4 text-indigo-300" />
+                </div>
+                <p className="text-xl sm:text-2xl font-black text-white mt-1.5 tabular-nums">
+                  {combinedAttendanceLogs.length} <span className="text-xs font-semibold text-indigo-200">logs</span>
+                </p>
+                <p className="text-[11px] text-indigo-200/75 mt-0.5">
+                  {companyExpYears} yrs tenure · {employee.total_experience ? `${employee.total_experience} yrs total` : "Tap to view log"}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("compensation")}
+                className="text-left rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-200">Monthly Gross / CTC</span>
+                  <Wallet className="size-4 text-emerald-300" />
+                </div>
+                <p className="text-xl sm:text-2xl font-black text-white mt-1.5 tabular-nums">
+                  ₹{monthlyGross.toLocaleString("en-IN")}
+                </p>
+                <p className="text-[11px] text-indigo-200/75 mt-0.5">
+                  ₹{(totalCTC / 100000).toFixed(2)}L Annual · {payslips.length} payslips
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("performance")}
+                className="text-left rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-amber-200">Leaves &amp; Appraisal</span>
+                  <Award className="size-4 text-amber-300" />
+                </div>
+                <p className="text-xl sm:text-2xl font-black text-white mt-1.5 tabular-nums">
+                  {approvedLeaves}d <span className="text-xs font-semibold text-indigo-200">taken</span>
+                </p>
+                <p className="text-[11px] text-indigo-200/75 mt-0.5">
+                  Last rating: {recentRating}{recentRating !== "N/A" ? "/5" : ""}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("documents")}
+                className="text-left rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-md p-4 transition-all"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-sky-200">KYC, Assets &amp; Docs</span>
+                  <FileCheck className="size-4 text-sky-300" />
+                </div>
+                <p className="text-xl sm:text-2xl font-black text-white mt-1.5 tabular-nums">
+                  {hasKycComplete ? "100% Verified" : "Incomplete"}
+                </p>
+                <p className="text-[11px] text-indigo-200/75 mt-0.5">
+                  {assets.length} assigned asset{assets.length !== 1 ? "s" : ""} · {documents.length} doc{documents.length !== 1 ? "s" : ""}
+                </p>
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="relative z-10 mt-4">
+            <h1 className="font-display text-2xl sm:text-3xl font-black tracking-tight text-white">Employee 360° Profile</h1>
+            <p className="text-sm text-indigo-200/80 mt-1">Select an employee above to view lifecycle, attendance, compensation, and documents.</p>
+          </div>
+        )}
       </div>
 
       {!selectedEmpId ? (
@@ -489,92 +632,20 @@ function Employee360Page() {
         </div>
       ) : employee ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-
-          {/* TOP FULL WIDTH SUMMARY CARD (Spans 12 cols but inside a layout) */}
-          <div className="xl:col-span-12">
-            <div className="bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 rounded-3xl p-1 overflow-hidden shadow-2xl relative">
-              <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-                <Network className="size-64" />
-              </div>
-              <div className="bg-white dark:bg-slate-950 rounded-[22px] p-6 md:p-8 flex flex-col md:flex-row items-center md:items-start gap-8 relative z-10">
-                <div className="relative">
-                  {employee.photo_url ? (
-                    <img src={employee.photo_url} alt="Profile" className="size-32 rounded-2xl object-cover shadow-lg border-4 border-white dark:border-slate-800" />
-                  ) : (
-                    <div className="size-32 rounded-2xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center shadow-lg border-4 border-white dark:border-slate-800 text-indigo-600 dark:text-indigo-400 font-black text-4xl">
-                      {employee.full_name.charAt(0)}
-                    </div>
-                  )}
-                  <div
-                    className={cn(
-                      "absolute -bottom-3 -right-3 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border-2 border-white dark:border-slate-950 shadow-sm",
-                      (employee.status || "").toLowerCase() === "terminated"
-                        ? "bg-rose-600"
-                        : (employee.status || "").toLowerCase() === "resigned"
-                          ? "bg-amber-600"
-                          : "bg-green-500"
-                    )}
-                  >
-                    {employee.status}
-                  </div>
-                </div>
-
-                <div className="flex-1 text-center md:text-left space-y-4">
-                  <div>
-                    <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{employee.full_name}</h2>
-                    <p className="text-indigo-600 dark:text-indigo-400 font-bold text-lg flex items-center justify-center md:justify-start gap-2 mt-1">
-                      <Briefcase className="size-5" /> {employee.designation} <span className="text-muted-foreground font-medium text-sm">• {employee.department}</span>
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 text-sm font-medium text-slate-600 dark:text-slate-400">
-                    <span className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg"><User className="size-4" /> {employee.employee_code}</span>
-                    <span className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg"><Mail className="size-4" /> {employee.email}</span>
-                    {employee.phone && <span className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg"><Phone className="size-4" /> {employee.phone}</span>}
-                    <span className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-lg"><CalendarDays className="size-4" /> Joined: {new Date(employee.joining_date || "").toLocaleDateString()}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-2 gap-4 w-full xl:w-auto mt-4 md:mt-0">
-                  <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl text-center xl:min-w-[120px]">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">CTC (Annual)</p>
-                    <p className="text-xl font-black text-slate-900 dark:text-white">₹{(totalCTC / 100000).toFixed(2)}L</p>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl text-center xl:min-w-[120px]">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Leaves Taken</p>
-                    <p className="text-xl font-black text-slate-900 dark:text-white">{approvedLeaves}</p>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl text-center xl:min-w-[120px]">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Last Rating</p>
-                    <p className="text-xl font-black text-amber-500 flex items-center justify-center gap-1">
-                      {recentRating} <Award className="size-4" />
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl text-center xl:min-w-[120px]">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Company Exp.</p>
-                    <p className="text-xl font-black text-slate-900 dark:text-white">
-                      {Math.floor((new Date().getTime() - new Date(employee.joining_date || "").getTime()) / (1000 * 3600 * 24 * 365.25))} Yrs
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-2xl text-center xl:min-w-[120px]">
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Total Exp.</p>
-                    <p className="text-xl font-black text-slate-900 dark:text-white">
-                      {employee.total_experience ? `${employee.total_experience} Yrs` : "N/A"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* LEFT COLUMN - TABS (Spans 8 cols) */}
           <div className="xl:col-span-8 space-y-6">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="bg-white dark:bg-slate-900 h-14 p-1.5 rounded-2xl shadow-sm border w-full justify-start overflow-x-auto">
-                <TabsTrigger value="overview" className="rounded-xl px-6 font-bold data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Overview</TabsTrigger>
-                <TabsTrigger value="compensation" className="rounded-xl px-6 font-bold data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Compensation</TabsTrigger>
-                <TabsTrigger value="attendance" className="rounded-xl px-6 font-bold data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Leave & Attendance</TabsTrigger>
-                <TabsTrigger value="performance" className="rounded-xl px-6 font-bold data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Performance</TabsTrigger>
+              <TabsList className="bg-slate-100 dark:bg-slate-900 h-auto p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 w-full flex flex-wrap justify-start gap-1">
+                <TabsTrigger value="overview" className="rounded-xl px-5 py-2 font-bold text-xs sm:text-sm data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-indigo-600 dark:data-[state=active]:text-white data-[state=active]:shadow-sm">Overview</TabsTrigger>
+                <TabsTrigger value="attendance" className="rounded-xl px-5 py-2 font-bold text-xs sm:text-sm data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-indigo-600 dark:data-[state=active]:text-white data-[state=active]:shadow-sm">Attendance &amp; Leaves</TabsTrigger>
+                <TabsTrigger value="compensation" className="rounded-xl px-5 py-2 font-bold text-xs sm:text-sm data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-indigo-600 dark:data-[state=active]:text-white data-[state=active]:shadow-sm">Compensation &amp; Slips</TabsTrigger>
+                <TabsTrigger value="performance" className="rounded-xl px-5 py-2 font-bold text-xs sm:text-sm data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-indigo-600 dark:data-[state=active]:text-white data-[state=active]:shadow-sm">Performance</TabsTrigger>
+                <TabsTrigger value="documents" className="rounded-xl px-5 py-2 font-bold text-xs sm:text-sm data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-indigo-600 dark:data-[state=active]:text-white data-[state=active]:shadow-sm gap-1.5">
+                  Documents
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    {documents.length}
+                  </span>
+                </TabsTrigger>
               </TabsList>
 
               {/* OVERVIEW TAB */}
@@ -715,36 +786,6 @@ function Employee360Page() {
                   </Card>
                 </div>
 
-                {/* Time & Attendance Log directly on Overview */}
-                <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
-                  <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4 flex flex-row items-center justify-between gap-2">
-                    <CardTitle className="text-lg font-black flex items-center gap-2">
-                      <Clock className="size-5 text-indigo-600" /> Time & Attendance Log
-                    </CardTitle>
-                    {attendance.length > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setActiveTab("attendance")}
-                        className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 rounded-xl gap-1"
-                      >
-                        View All ({attendance.length}) <ChevronRight className="size-3.5" />
-                      </Button>
-                    )}
-                  </CardHeader>
-                  <CardContent className="p-0 max-h-[340px] overflow-y-auto custom-scrollbar">
-                    {attendance.length > 0 ? (
-                      <div className="divide-y">
-                        {attendance.slice(0, 10).map((a: any) => renderAttendanceItem(a))}
-                      </div>
-                    ) : (
-                      <div className="p-8 text-center text-muted-foreground text-sm italic">
-                        No time & attendance logs recorded yet.
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
                 <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
                   <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4 flex flex-row items-center justify-between">
                     <CardTitle className="text-lg font-black flex items-center gap-2"><Activity className="size-5 text-indigo-600" /> Activity Timeline</CardTitle>
@@ -800,12 +841,13 @@ function Employee360Page() {
                     <div className="grid md:grid-cols-2 gap-8">
                       <div className="space-y-4">
                         <h4 className="font-bold text-sm uppercase tracking-widest text-muted-foreground border-b pb-2">Earnings (Monthly)</h4>
-                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Basic Salary</span><span className="font-bold text-slate-900 dark:text-white">₹{employee.basic_salary?.toLocaleString('en-IN') || 0}</span></div>
-                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">HRA</span><span className="font-bold text-slate-900 dark:text-white">₹{employee.hra?.toLocaleString('en-IN') || 0}</span></div>
-                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Special Allowance</span><span className="font-bold text-slate-900 dark:text-white">₹{employee.special_allowance?.toLocaleString('en-IN') || 0}</span></div>
-                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Conveyance</span><span className="font-bold text-slate-900 dark:text-white">₹{employee.conveyance?.toLocaleString('en-IN') || 0}</span></div>
-                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Medical Allowance</span><span className="font-bold text-slate-900 dark:text-white">₹{employee.medical?.toLocaleString('en-IN') || 0}</span></div>
-                        <div className="flex justify-between items-center text-sm pt-2 border-t"><span className="font-black text-slate-900 dark:text-white">Total Gross</span><span className="font-black text-indigo-600 dark:text-indigo-400">₹{(employee.basic_salary + employee.hra + employee.special_allowance + employee.conveyance + employee.medical).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Basic Salary</span><span className="font-bold text-slate-900 dark:text-white">₹{Number(employee.basic_salary || 0).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">HRA</span><span className="font-bold text-slate-900 dark:text-white">₹{Number(employee.hra || 0).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Special Allowance</span><span className="font-bold text-slate-900 dark:text-white">₹{Number(employee.special_allowance || 0).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Conveyance</span><span className="font-bold text-slate-900 dark:text-white">₹{Number(employee.conveyance || 0).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Medical Allowance</span><span className="font-bold text-slate-900 dark:text-white">₹{Number(employee.medical || 0).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm"><span className="font-medium text-slate-600 dark:text-slate-400">Monthly Bonus</span><span className="font-bold text-slate-900 dark:text-white">₹{Number(employee.bonus || 0).toLocaleString('en-IN')}</span></div>
+                        <div className="flex justify-between items-center text-sm pt-2 border-t"><span className="font-black text-slate-900 dark:text-white">Total Gross</span><span className="font-black text-indigo-600 dark:text-indigo-400">₹{monthlyGross.toLocaleString('en-IN')}</span></div>
                       </div>
                       <div className="space-y-4">
                         <h4 className="font-bold text-sm uppercase tracking-widest text-muted-foreground border-b pb-2">Deductions (Monthly)</h4>
@@ -1009,6 +1051,15 @@ function Employee360Page() {
                   </CardContent>
                 </Card>
               </TabsContent>
+
+              {/* DOCUMENTS TAB (Education, KYC, Employment & HR Docs) */}
+              <TabsContent value="documents" className="mt-6">
+                <EmployeeDocumentsVault
+                  employeeId={employee.id}
+                  employeeName={employee.full_name}
+                  canManage={isAdmin || employee.id === myEmployee?.id}
+                />
+              </TabsContent>
             </Tabs>
           </div>
 
@@ -1201,8 +1252,17 @@ function Employee360Page() {
 
             {/* Documents */}
             <Card className="rounded-3xl shadow-sm border-2 overflow-hidden">
-              <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4">
+              <CardHeader className="bg-slate-50/50 dark:bg-slate-900/50 border-b pb-4 flex flex-row items-center justify-between gap-2">
                 <CardTitle className="text-lg font-black flex items-center gap-2"><FileText className="size-5 text-indigo-600" /> Documents</CardTitle>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setActiveTab("documents")}
+                  className="text-xs font-bold text-indigo-600 hover:bg-indigo-50 rounded-xl gap-1"
+                >
+                  Upload / Manage <ChevronRight className="size-3.5" />
+                </Button>
               </CardHeader>
               <CardContent className="p-0 max-h-[300px] overflow-y-auto">
                 {documents && documents.length > 0 ? (
